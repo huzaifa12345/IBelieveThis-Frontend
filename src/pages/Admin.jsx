@@ -155,7 +155,20 @@ const Admin = () => {
       : product.image_url
         ? [product.image_url]
         : [];
-    setUploadedImages(existingImages);
+    // Show the saved cover first (image_url may point at a non-first gallery image)
+    const savedCover = String(product.image_url || '').trim();
+    const coverIndex = savedCover
+      ? existingImages.findIndex((img) => String(img || '').trim() === savedCover)
+      : -1;
+    const orderedImages = coverIndex > 0
+      ? [existingImages[coverIndex], ...existingImages.slice(0, coverIndex), ...existingImages.slice(coverIndex + 1)]
+      : existingImages;
+    setUploadedImages(orderedImages);
+    setProductForm((form) => ({
+      ...form,
+      images: orderedImages,
+      image_url: orderedImages[0] || '',
+    }));
     setShowProductForm(true);
   };
 
@@ -198,6 +211,20 @@ const Admin = () => {
     setUploadedImages((prev) => {
       const next = prev.filter((_, i) => i !== index);
       // Keep form in sync so save cannot fall back to removed URLs
+      setProductForm((form) => ({
+        ...form,
+        images: next,
+        image_url: next[0] || '',
+      }));
+      return next;
+    });
+  };
+
+  // Move the chosen photo to the front — index 0 is the cover / card image
+  const setCoverImage = (index) => {
+    setUploadedImages((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const next = [prev[index], ...prev.slice(0, index), ...prev.slice(index + 1)];
       setProductForm((form) => ({
         ...form,
         images: next,
@@ -434,6 +461,7 @@ const Admin = () => {
             uploadingImages={uploadingImages}
             handleImageUpload={handleImageUpload}
             removeUploadedImage={removeUploadedImage}
+            setCoverImage={setCoverImage}
             handleSaveProduct={handleSaveProduct}
           />
         )}

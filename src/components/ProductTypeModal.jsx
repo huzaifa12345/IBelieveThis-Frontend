@@ -2,7 +2,7 @@ import React from 'react';
 import { 
   X, Save, Beaker, ClipboardList, 
   Image as ImageIcon, Hash, Tag, 
-  Layers, AlertCircle, UploadCloud, Trash2 
+  Layers, AlertCircle, UploadCloud, Trash2, Star
 } from 'lucide-react';
 import SizeManager from './SizeManager';
 
@@ -17,8 +17,11 @@ const ProductModal = ({
   uploadingImages, 
   handleImageUpload, 
   removeUploadedImage, 
+  setCoverImage,
   handleSaveProduct
 }) => {
+  const canSetCover = typeof setCoverImage === 'function';
+
   return (
     <>
       {/* Backdrop with High-End Blur */}
@@ -231,70 +234,119 @@ const ProductModal = ({
 
                       {/* Image Preview Grid */}
                       <div className="row g-2">
-                        {(uploadedImages || []).map((img, idx) => (
-                          <div key={`${img}-${idx}`} className="col-4" style={{ paddingTop: '6px', paddingRight: '6px' }}>
-                            <div className="position-relative" style={{ height: '78px' }}>
-                              <div
-                                className="rounded shadow-sm w-100 h-100 position-relative"
-                                style={{ border: '1px solid #e2e8f0', overflow: 'hidden' }}
-                              >
-                                <img
-                                  src={img}
-                                  alt={`Product ${idx + 1}`}
-                                  className="w-100 h-100"
-                                  style={{ objectFit: 'cover', display: 'block' }}
-                                />
-                                {idx === 0 ? (
-                                  <span
-                                    className="position-absolute text-white fw-bold"
-                                    style={{
-                                      left: '6px',
-                                      bottom: '6px',
-                                      zIndex: 1,
-                                      fontSize: '0.65rem',
-                                      lineHeight: 1,
-                                      letterSpacing: '0.02em',
-                                      padding: '4px 7px',
-                                      borderRadius: '4px',
-                                      backgroundColor: 'rgba(2,132,199,0.95)',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
-                                    Cover
-                                  </span>
-                                ) : null}
+                        {(uploadedImages || []).map((img, idx) => {
+                          const isCover = idx === 0;
+                          const selectable = canSetCover && !isCover;
+                          return (
+                            <div key={`${img}-${idx}`} className="col-4" style={{ paddingTop: '6px', paddingRight: '6px' }}>
+                              <div className="position-relative" style={{ height: '78px' }}>
+                                <div
+                                  className="rounded shadow-sm w-100 h-100 position-relative"
+                                  style={{
+                                    border: isCover ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                                    overflow: 'hidden',
+                                    cursor: selectable ? 'pointer' : 'default',
+                                  }}
+                                  role={selectable ? 'button' : undefined}
+                                  tabIndex={selectable ? 0 : undefined}
+                                  title={isCover ? 'Cover image' : 'Click to set as cover image'}
+                                  aria-label={isCover ? `Image ${idx + 1} (cover image)` : `Set image ${idx + 1} as cover image`}
+                                  onClick={() => {
+                                    if (selectable) setCoverImage(idx);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (!selectable) return;
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      setCoverImage(idx);
+                                    }
+                                  }}
+                                >
+                                  <img
+                                    src={img}
+                                    alt={`Product ${idx + 1}`}
+                                    className="w-100 h-100"
+                                    style={{ objectFit: 'cover', display: 'block' }}
+                                  />
+                                  {isCover ? (
+                                    <span
+                                      className="position-absolute text-white fw-bold"
+                                      style={{
+                                        left: '6px',
+                                        bottom: '6px',
+                                        zIndex: 1,
+                                        fontSize: '0.65rem',
+                                        lineHeight: 1,
+                                        letterSpacing: '0.02em',
+                                        padding: '4px 7px',
+                                        borderRadius: '4px',
+                                        backgroundColor: 'rgba(2,132,199,0.95)',
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      Cover
+                                    </span>
+                                  ) : selectable ? (
+                                    <button
+                                      type="button"
+                                      className="btn border-0 position-absolute d-flex align-items-center justify-content-center shadow-sm"
+                                      title="Set as cover image"
+                                      aria-label={`Set image ${idx + 1} as cover image`}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setCoverImage(idx);
+                                      }}
+                                      style={{
+                                        left: '5px',
+                                        bottom: '5px',
+                                        width: '24px',
+                                        height: '24px',
+                                        borderRadius: '50%',
+                                        padding: 0,
+                                        zIndex: 2,
+                                        backgroundColor: 'rgba(255,255,255,0.92)',
+                                        color: '#0284c7',
+                                      }}
+                                    >
+                                      <Star size={12} fill="#0284c7" />
+                                    </button>
+                                  ) : null}
+                                </div>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger border-0 position-absolute d-flex align-items-center justify-content-center shadow"
+                                  title="Remove picture"
+                                  aria-label={`Remove picture ${idx + 1}`}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    removeUploadedImage?.(idx);
+                                  }}
+                                  style={{
+                                    top: '-6px',
+                                    right: '-6px',
+                                    width: '26px',
+                                    height: '26px',
+                                    borderRadius: '50%',
+                                    padding: 0,
+                                    zIndex: 3,
+                                    backgroundColor: '#dc2626',
+                                  }}
+                                >
+                                  <Trash2 size={13} color="#fff" />
+                                </button>
                               </div>
-                              <button
-                                type="button"
-                                className="btn btn-danger border-0 position-absolute d-flex align-items-center justify-content-center shadow"
-                                title="Remove picture"
-                                aria-label={`Remove picture ${idx + 1}`}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  removeUploadedImage?.(idx);
-                                }}
-                                style={{
-                                  top: '-6px',
-                                  right: '-6px',
-                                  width: '26px',
-                                  height: '26px',
-                                  borderRadius: '50%',
-                                  padding: 0,
-                                  zIndex: 3,
-                                  backgroundColor: '#dc2626',
-                                }}
-                              >
-                                <Trash2 size={13} color="#fff" />
-                              </button>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       {(uploadedImages || []).length === 0 ? (
                         <p className="text-muted small mb-0 mt-1">No pictures yet. Upload at least one image.</p>
                       ) : (
-                        <p className="text-muted small mb-0 mt-2">Click the red trash icon to remove a picture, then Update Product.</p>
+                        <p className="text-muted small mb-0 mt-2">
+                          Click any photo to make it the <span className="fw-bold text-dark">Cover</span> image. Use the red trash icon to remove a picture, then Update Product.
+                        </p>
                       )}
                     </div>
 
