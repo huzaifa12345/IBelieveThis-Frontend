@@ -1,3 +1,27 @@
+/** API often returns DECIMAL as strings — never compare prices as strings ("80" < "160" is false). */
+export function toMoney(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/** True when discount_price is a real sale (strictly below regular price). */
+export function productHasSale(product) {
+  const regular = toMoney(product?.price);
+  const sale = toMoney(product?.discount_price);
+  return Number.isFinite(regular) && Number.isFinite(sale) && sale > 0 && sale < regular;
+}
+
+export function productSalePrice(product) {
+  return productHasSale(product) ? toMoney(product.discount_price) : toMoney(product.price);
+}
+
+export function productDiscountPercent(product) {
+  if (!productHasSale(product)) return 0;
+  const regular = toMoney(product.price);
+  const sale = toMoney(product.discount_price);
+  return Math.round(((regular - sale) / regular) * 100);
+}
+
 /** Normalize product.sizes (array or JSON string) into usable size entries. */
 export function getProductSizes(product) {
   let sizes = product?.sizes;
@@ -44,7 +68,7 @@ export function addProductFromCard(product, { addToCart, toast, onNeedSize }) {
   addToCart(
     {
       ...product,
-      price: product.discount_price || product.price,
+      price: productSalePrice(product),
     },
     1
   );
@@ -63,7 +87,7 @@ export function addProductWithSize(product, sizeLabel, { addToCart, toast }) {
       ...product,
       selectedSize: label,
       selected_size: label,
-      price: product.discount_price || product.price,
+      price: productSalePrice(product),
     },
     1
   );

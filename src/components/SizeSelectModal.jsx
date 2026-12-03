@@ -30,11 +30,11 @@ const SizeSelectModal = ({ product, onClose, onConfirm }) => {
 
   const sizes = getProductSizes(product);
   const img = product.images?.[0] || product.image_url;
-  const price = product.discount_price || product.price;
   const hasSale =
     product.discount_price &&
     Number(product.discount_price) > 0 &&
     Number(product.discount_price) < Number(product.price);
+  const price = hasSale ? Number(product.discount_price) : Number(product.price);
 
   const selectedMeta = sizes.find((s) => s.size === selectedSize);
   const selectedOut =

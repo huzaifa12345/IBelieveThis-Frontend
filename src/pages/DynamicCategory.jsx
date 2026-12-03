@@ -13,6 +13,7 @@ import { faqsForCategory } from '../content/faqs';
 import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, SITE_NAME } from '../utils/seo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { cardImage, cardSrcSet } from '../utils/cloudinary';
+import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import './DynamicCategory.css';
 
 const DynamicCategory = () => {
@@ -228,9 +229,9 @@ const DynamicCategory = () => {
                       decoding="async"
                       alt={product.name}
                     />
-                    {product.discount_price && product.discount_price < product.price && (
+                    {productHasSale(product) && (
                       <div className="discount-badge-image">
-                        -{Math.round(((product.price - product.discount_price) / product.price) * 100)}%
+                        -{productDiscountPercent(product)}%
                       </div>
                     )}
                     {product.reviewCount > 0 ? (
@@ -270,13 +271,13 @@ const DynamicCategory = () => {
                         {product.name}
                       </h5>
                       <div className="item-pricing">
-                        {product.discount_price && product.discount_price < product.price ? (
+                        {productHasSale(product) ? (
                           <>
-                            <span className="price-original">${product.price}</span>
-                            <span className="price-now">${product.discount_price}</span>
+                            <span className="price-original">${toMoney(product.price).toFixed(2)}</span>
+                            <span className="price-now">${toMoney(product.discount_price).toFixed(2)}</span>
                           </>
                         ) : (
-                          <span className="price-now">${product.price}</span>
+                          <span className="price-now">${toMoney(product.price).toFixed(2)}</span>
                         )}
                       </div>
                       <button

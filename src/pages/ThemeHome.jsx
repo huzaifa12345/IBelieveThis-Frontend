@@ -13,6 +13,7 @@ import { productPath, categoryPath, setPageSeo, injectJsonLd, removeJsonLd, SITE
 import { cardImage, cardSrcSet, heroImage, heroSrcSet } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { useStoreSettings } from '../hooks/useStoreSettings';
+import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 
 import '../assets/css/ThemeHome.css';
 
@@ -338,9 +339,9 @@ const ThemeHome = () => {
                                           decoding="async"
                                           alt={product.name}
                                         />
-                                        {product.discount_price && product.discount_price < product.price && (
+                                        {productHasSale(product) && (
                                             <div className="discount-badge-image">
-                                                -{Math.round(((product.price - product.discount_price) / product.price) * 100)}%
+                                                -{productDiscountPercent(product)}%
                                             </div>
                                         )}
                                         {product.reviewCount > 0 ? (
@@ -364,13 +365,13 @@ const ThemeHome = () => {
                                     <div className="item-details">
                                         <h3 className="item-name">{product.name}</h3>
                                         <div className="item-pricing">
-                                            {product.discount_price && product.discount_price < product.price ? (
+                                            {productHasSale(product) ? (
                                                 <>
-                                                    <span className="price-original">${product.price}</span>
-                                                    <span className="price-now">${product.discount_price}</span>
+                                                    <span className="price-original">${toMoney(product.price).toFixed(2)}</span>
+                                                    <span className="price-now">${toMoney(product.discount_price).toFixed(2)}</span>
                                                 </>
                                             ) : (
-                                                <span className="price-now">${product.price}</span>
+                                                <span className="price-now">${toMoney(product.price).toFixed(2)}</span>
                                             )}
                                         </div>
                                         <button type="button" onClick={(e) => handleAddToCart(product, e)} className="card-buy-btn">Add to Cart</button>

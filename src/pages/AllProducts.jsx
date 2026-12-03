@@ -10,6 +10,7 @@ import ThemeFooter from '../components/ThemeFooter';
 import FilterBar from '../components/FilterBar';
 import { productPath, setPageSeo } from '../utils/seo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
+import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import '../assets/css/AllProducts.css';
 
 const AllProducts = () => {
@@ -97,9 +98,9 @@ const AllProducts = () => {
           src={product.images?.[0] || product.image_url || '/placeholder.png'}
           alt={product.name}
         />
-        {product.discount_price && product.discount_price < product.price && (
+        {productHasSale(product) && (
           <div className="discount-badge-image">
-            -{Math.round(((product.price - product.discount_price) / product.price) * 100)}%
+            -{productDiscountPercent(product)}%
           </div>
         )}
         {product.reviewCount > 0 ? (
@@ -139,13 +140,13 @@ const AllProducts = () => {
             {product.name}
           </h5>
           <div className="item-pricing">
-            {product.discount_price && product.discount_price < product.price ? (
+            {productHasSale(product) ? (
               <>
-                <span className="price-original">${product.price}</span>
-                <span className="price-now">${product.discount_price}</span>
+                <span className="price-original">${toMoney(product.price).toFixed(2)}</span>
+                <span className="price-now">${toMoney(product.discount_price).toFixed(2)}</span>
               </>
             ) : (
-              <span className="price-now">${product.price}</span>
+              <span className="price-now">${toMoney(product.price).toFixed(2)}</span>
             )}
           </div>
           <button type="button" className="card-buy-btn" onClick={(e) => handleAddToCart(product, e)}>

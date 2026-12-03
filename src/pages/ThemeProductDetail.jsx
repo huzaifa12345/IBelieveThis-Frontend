@@ -377,6 +377,7 @@ import { faqsForCategory } from '../content/faqs';
 import FaqSection from '../components/FaqSection';
 import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
+import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import '../assets/css/ThemeProductDetail.css';
 import '../assets/css/ThemeHome.css';
 
@@ -1099,9 +1100,9 @@ const ThemeProductDetail = () => {
                       decoding="async"
                       alt={related.name}
                     />
-                    {related.discount_price && related.discount_price < related.price && (
+                    {productHasSale(related) && (
                       <div className="discount-badge-image">
-                        -{Math.round(((related.price - related.discount_price) / related.price) * 100)}%
+                        -{productDiscountPercent(related)}%
                       </div>
                     )}
                     {related.reviewCount > 0 ? (
@@ -1134,13 +1135,13 @@ const ThemeProductDetail = () => {
                   <div className="item-details">
                     <h3 className="item-name">{related.name}</h3>
                     <div className="item-pricing">
-                      {related.discount_price && related.discount_price < related.price ? (
+                      {productHasSale(related) ? (
                         <>
-                          <span className="price-original">${related.price}</span>
-                          <span className="price-now">${related.discount_price}</span>
+                          <span className="price-original">${toMoney(related.price).toFixed(2)}</span>
+                          <span className="price-now">${toMoney(related.discount_price).toFixed(2)}</span>
                         </>
                       ) : (
-                        <span className="price-now">${related.price}</span>
+                        <span className="price-now">${toMoney(related.price).toFixed(2)}</span>
                       )}
                     </div>
                     <button
