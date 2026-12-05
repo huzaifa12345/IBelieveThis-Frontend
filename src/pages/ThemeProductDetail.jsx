@@ -804,7 +804,6 @@ const ThemeProductDetail = () => {
               <p
                 className={`fw-semibold mb-3 ${isAvailable ? 'text-success' : 'text-danger'}`}
                 data-stock={isAvailable ? 'in-stock' : 'out-of-stock'}
-                data-stock-quantity={Number.isFinite(stockQty) ? String(stockQty) : ''}
               >
                 {isAvailable ? 'In Stock — Ready to Ship' : 'Currently Out of Stock'}
               </p>
@@ -824,16 +823,6 @@ const ThemeProductDetail = () => {
                       <th scope="row" className="spec-label w-35">Brand</th>
                       <td className="spec-value">{SITE_NAME}</td>
                     </tr>
-                    {/* <tr>
-                      <th scope="row" className="spec-label">Barcode (GTIN)</th>
-                      <td className="spec-value">
-                        <code className="spec-gtin">{product.barcode || 'N/A'}</code>
-                      </td>
-                    </tr> */}
-                    <tr>
-                      <th scope="row" className="spec-label">SKU</th>
-                      <td className="spec-value">{skuValue}</td>
-                    </tr>
                     <tr>
                       <th scope="row" className="spec-label">Category</th>
                       <td className="spec-value">{categoryName}</td>
@@ -841,9 +830,7 @@ const ThemeProductDetail = () => {
                     <tr>
                       <th scope="row" className="spec-label">Availability</th>
                       <td className="spec-value">
-                        {isAvailable
-                          ? `In Stock (Ready to Ship)${Number.isFinite(stockQty) && stockQty > 0 ? ` — ${stockQty} units` : ''}`
-                          : 'Out of Stock'}
+                        {isAvailable ? 'In Stock (Ready to Ship) — 10+' : 'Out of Stock'}
                       </td>
                     </tr>
                   </tbody>
