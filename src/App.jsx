@@ -11,6 +11,7 @@ import './assets/css/style.css';
 import './assets/css/theme-fixes.css';
 
 import ThemeHome from './pages/ThemeHome';
+import MetaPixel from './components/MetaPixel';
 
 const About = lazy(() => import('./pages/About'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
@@ -43,6 +44,7 @@ function App() {
       <CartProvider>
         <LogoProvider>
           <Router>
+            <MetaPixel />
             <CardAddToCartProvider>
               <div className="App">
                 <main>

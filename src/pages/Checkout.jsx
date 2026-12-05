@@ -12,6 +12,7 @@ import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
+import { trackInitiateCheckout, trackPurchase } from '../utils/metaPixel';
 import '../assets/css/Checkout.css';
 
 const PENDING_ORDER_KEY = 'pendingStripeOrder';
@@ -65,15 +66,6 @@ const Checkout = () => {
     refreshShippingSettings();
   }, [refreshShippingSettings]);
 
-  // Orders require login so user_id is saved (live DB NOT NULL)
-  useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      toast.error('Please log in to complete checkout');
-      navigate('/login', { replace: true, state: { from: '/checkout' } });
-    }
-  }, [authLoading, isAuthenticated, navigate]);
-
   const [currentStep, setCurrentStep] = useState(1);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,6 +100,18 @@ const Checkout = () => {
     [items]
   );
 
+  // Meta Pixel: InitiateCheckout once per checkout visit with items
+  const initiatedCheckoutRef = useRef(false);
+  useEffect(() => {
+    if (orderPlaced || items.length === 0 || initiatedCheckoutRef.current) return;
+    initiatedCheckoutRef.current = true;
+    try {
+      trackInitiateCheckout(items, total);
+    } catch {
+      /* pixel optional */
+    }
+  }, [items, total, orderPlaced]);
+
   const handleStripeReady = useCallback((ctx) => {
     stripeRef.current = ctx;
   }, []);
@@ -130,13 +134,30 @@ const Checkout = () => {
   }), [items, shipping, shippingInfo, subtotal, tax, total]);
 
   const submitOrder = useCallback(async (payload) => {
+    const purchaseItems = items.map((item) => ({
+      id: item.id,
+      quantity: item.quantity,
+      price: item.price,
+    }));
+    const purchaseValue = Number(payload?.total_amount ?? total) || 0;
+    const transactionId = payload?.transaction_id || '';
+
     await themeApi.createOrder(payload);
+    try {
+      trackPurchase({
+        value: purchaseValue,
+        transactionId,
+        items: purchaseItems,
+      });
+    } catch {
+      /* pixel optional */
+    }
     sessionStorage.removeItem(PENDING_ORDER_KEY);
     toast.success('Order placed successfully!');
     clearCart();
     setOrderPlaced(true);
     navigate('/checkout', { replace: true });
-  }, [clearCart, navigate]);
+  }, [clearCart, navigate, items, total]);
 
   const logPaymentAttempt = useCallback(async ({ intentId, attempt, message }) => {
     if (!intentId) return;
@@ -448,14 +469,14 @@ const Checkout = () => {
     { id: 3, name: 'Review', icon: Check }
   ];
 
-  if (authLoading || !isAuthenticated) {
+  if (authLoading) {
     return (
       <div className="ch-checkout-page-wrapper">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container text-center py-5">
           <div className="ch-industrial-card py-5">
             <div className="spinner-border text-warning" role="status" />
-            <p className="text-muted mt-3 mb-0">Checking login…</p>
+            <p className="text-muted mt-3 mb-0">Loading checkout…</p>
           </div>
         </div>
         <ThemeFooter />
@@ -519,6 +540,12 @@ const Checkout = () => {
             <div className={currentStep === 1 ? '' : 'd-none'}>
                 <motion.div key="ship" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="ch-industrial-card">
                   <h1 className="ch-industrial-title mb-4">Secure Checkout</h1>
+                  {!isAuthenticated ? (
+                    <p className="text-muted small mb-3">
+                      No account needed — checkout as a guest. Already have an account?{' '}
+                      <Link to="/login" state={{ from: '/checkout' }}>Log in</Link>
+                    </p>
+                  ) : null}
                   <h3 className="ch-section-title"><MapPin size={20} className="me-2 ch-text-gold"/> Shipping Details</h3>
                   <div className="row g-3">
                     <div className="col-md-6">
@@ -555,8 +582,8 @@ const Checkout = () => {
                       <input type="tel" className="ch-form-control-ind" value={shippingInfo.phone} onChange={(e) => setShippingInfo({...shippingInfo, phone: e.target.value})} placeholder="(555) 123-4567" />
                     </div>
                     <div className="col-md-6">
-                      <label className="ch-form-label-ind">Email</label>
-                      <input type="email" className="ch-form-control-ind" value={shippingInfo.email} onChange={(e) => setShippingInfo({...shippingInfo, email: e.target.value})} placeholder="email@example.com" />
+                      <label className="ch-form-label-ind">Email (order confirmation)</label>
+                      <input type="email" className="ch-form-control-ind" value={shippingInfo.email} onChange={(e) => setShippingInfo({...shippingInfo, email: e.target.value})} placeholder="email@example.com" required />
                     </div>
                   </div>
                   <div className="text-end mt-4">

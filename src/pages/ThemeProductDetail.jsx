@@ -378,6 +378,7 @@ import FaqSection from '../components/FaqSection';
 import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
+import { trackViewContent } from '../utils/metaPixel';
 import '../assets/css/ThemeProductDetail.css';
 import '../assets/css/ThemeHome.css';
 
@@ -497,6 +498,11 @@ const ThemeProductDetail = () => {
 
   useEffect(() => {
     if (!product) return;
+    try {
+      trackViewContent(product);
+    } catch {
+      /* pixel optional */
+    }
 
     const description = (product.description || `${product.name} from ${SITE_NAME}. Motorcycle & biker gear for US riders.`)
       .replace(/<[^>]+>/g, ' ')

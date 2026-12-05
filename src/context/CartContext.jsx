@@ -1,5 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import { themeApi } from '../services/themeApi';
+import { trackAddToCart } from '../utils/metaPixel';
 
 const CartContext = createContext();
 
@@ -174,6 +175,11 @@ export const CartProvider = ({ children }) => {
         selectedSize: selected_size,
       },
     });
+    try {
+      trackAddToCart(product, quantity);
+    } catch {
+      /* pixel optional */
+    }
   };
 
   const removeFromCart = (productOrKey) => {

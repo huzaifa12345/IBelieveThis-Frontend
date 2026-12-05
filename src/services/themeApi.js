@@ -207,7 +207,7 @@ export const themeApi = {
     return response.data;
   },
 
-  // Orders (authenticated — backend sets user_id from JWT)
+  // Orders — guest OK (no token) or logged-in (user_id from JWT when present)
   createOrder: async (orderData) => {
     const response = await api.post('/orders', orderData);
     return response.data;
