@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import { trackInitiateCheckout, trackPurchase } from '../utils/metaPixel';
+import { gaBeginCheckout, gaPurchase } from '../utils/ga4';
 import '../assets/css/Checkout.css';
 
 const PENDING_ORDER_KEY = 'pendingStripeOrder';
@@ -107,8 +108,9 @@ const Checkout = () => {
     initiatedCheckoutRef.current = true;
     try {
       trackInitiateCheckout(items, total);
+      gaBeginCheckout(items, total);
     } catch {
-      /* pixel optional */
+      /* analytics optional */
     }
   }, [items, total, orderPlaced]);
 
@@ -149,8 +151,13 @@ const Checkout = () => {
         transactionId,
         items: purchaseItems,
       });
+      gaPurchase({
+        value: purchaseValue,
+        transactionId,
+        items: purchaseItems,
+      });
     } catch {
-      /* pixel optional */
+      /* analytics optional */
     }
     sessionStorage.removeItem(PENDING_ORDER_KEY);
     toast.success('Order placed successfully!');

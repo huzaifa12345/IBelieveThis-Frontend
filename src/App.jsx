@@ -12,6 +12,7 @@ import './assets/css/theme-fixes.css';
 
 import ThemeHome from './pages/ThemeHome';
 import MetaPixel from './components/MetaPixel';
+import GaAnalytics from './components/GaAnalytics';
 
 const About = lazy(() => import('./pages/About'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
@@ -45,6 +46,7 @@ function App() {
         <LogoProvider>
           <Router>
             <MetaPixel />
+            <GaAnalytics />
             <CardAddToCartProvider>
               <div className="App">
                 <main>

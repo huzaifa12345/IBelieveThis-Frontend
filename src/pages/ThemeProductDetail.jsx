@@ -379,6 +379,7 @@ import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet } from '../utils/
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import { trackViewContent } from '../utils/metaPixel';
+import { gaViewItem } from '../utils/ga4';
 import '../assets/css/ThemeProductDetail.css';
 import '../assets/css/ThemeHome.css';
 
@@ -500,8 +501,9 @@ const ThemeProductDetail = () => {
     if (!product) return;
     try {
       trackViewContent(product);
+      gaViewItem(product);
     } catch {
-      /* pixel optional */
+      /* analytics optional */
     }
 
     const description = (product.description || `${product.name} from ${SITE_NAME}. Motorcycle & biker gear for US riders.`)

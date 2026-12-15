@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import { themeApi } from '../services/themeApi';
 import { trackAddToCart } from '../utils/metaPixel';
+import { gaAddToCart } from '../utils/ga4';
 
 const CartContext = createContext();
 
@@ -177,8 +178,9 @@ export const CartProvider = ({ children }) => {
     });
     try {
       trackAddToCart(product, quantity);
+      gaAddToCart(product, quantity);
     } catch {
-      /* pixel optional */
+      /* analytics optional */
     }
   };
 
