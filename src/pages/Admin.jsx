@@ -9,6 +9,7 @@ import CategoryManagement from '../components/Admin/CategoryManagement';
 import WebsiteSettings from '../components/Admin/WebsiteSettings';
 import OrderManagement from '../components/Admin/OrderManagement';
 import Dashboard from '../components/Admin/Dashboard';
+import LiveAnalytics from '../components/Admin/LiveAnalytics';
 import Products from '../components/Admin/ProductManagement';
 import PaymentAudits from '../components/Admin/PaymentAudits';
 import ShippingSettings from '../components/Admin/ShippingSettings';
@@ -23,7 +24,7 @@ import {
   LayoutDashboard, Package, Tags, Truck, 
   Settings, Menu, LogOut, Store, 
   Activity, Search, Trophy, ClipboardList, ShieldCheck,
-  BarChart3, Mail, Ruler, Star, MessageSquare
+  BarChart3, Mail, Ruler, Star, MessageSquare, Radio
 } from 'lucide-react';
 
 const Admin = () => {
@@ -56,6 +57,7 @@ const Admin = () => {
 
   const sidebarItems = [
     { id: 'dashboard', name: 'Analytics Hub', icon: LayoutDashboard },
+    { id: 'live-analytics', name: 'Live Visitors', icon: Radio },
     { id: 'products', name: 'Products Inventory', icon: Package }, 
     { id: 'categories', name: 'Categories', icon: Tags },
     { id: 'sizes', name: 'Sizes', icon: Ruler },
@@ -420,6 +422,7 @@ const Admin = () => {
             <div className={`col-lg-${sidebarOpen ? '9' : '12'}`}>
               <div className="content-area" style={{ background: 'rgba(255,255,255,0.65)', borderRadius: '24px', padding: '8px' }}>
                 {activeTab === 'dashboard' && <Dashboard stats={stats} products={products} categories={categories} />}
+                {activeTab === 'live-analytics' && <LiveAnalytics />}
                 {activeTab === 'products' && (
                   <Products 
                     products={products}

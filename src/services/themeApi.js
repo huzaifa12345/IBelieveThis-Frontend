@@ -207,6 +207,11 @@ export const themeApi = {
     return response.data;
   },
 
+  getAnalyticsSummary: async (params = {}) => {
+    const response = await api.get('/analytics/summary', { params });
+    return response.data;
+  },
+
   // Orders — guest OK (no token) or logged-in (user_id from JWT when present)
   createOrder: async (orderData) => {
     const response = await api.post('/orders', orderData);

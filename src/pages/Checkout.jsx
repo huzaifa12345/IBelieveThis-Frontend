@@ -14,6 +14,7 @@ import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import { trackInitiateCheckout, trackPurchase } from '../utils/metaPixel';
 import { gaBeginCheckout, gaPurchase } from '../utils/ga4';
+import { trackSiteBeginCheckout, trackSitePurchase } from '../utils/siteAnalytics';
 import '../assets/css/Checkout.css';
 
 const PENDING_ORDER_KEY = 'pendingStripeOrder';
@@ -109,6 +110,7 @@ const Checkout = () => {
     try {
       trackInitiateCheckout(items, total);
       gaBeginCheckout(items, total);
+      trackSiteBeginCheckout();
     } catch {
       /* analytics optional */
     }
@@ -156,6 +158,7 @@ const Checkout = () => {
         transactionId,
         items: purchaseItems,
       });
+      trackSitePurchase({ transactionId });
     } catch {
       /* analytics optional */
     }

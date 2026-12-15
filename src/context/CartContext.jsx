@@ -2,6 +2,7 @@ import { createContext, useContext, useReducer, useEffect, useState, useCallback
 import { themeApi } from '../services/themeApi';
 import { trackAddToCart } from '../utils/metaPixel';
 import { gaAddToCart } from '../utils/ga4';
+import { trackSiteAddToCart } from '../utils/siteAnalytics';
 
 const CartContext = createContext();
 
@@ -179,6 +180,7 @@ export const CartProvider = ({ children }) => {
     try {
       trackAddToCart(product, quantity);
       gaAddToCart(product, quantity);
+      trackSiteAddToCart(product, quantity);
     } catch {
       /* analytics optional */
     }
