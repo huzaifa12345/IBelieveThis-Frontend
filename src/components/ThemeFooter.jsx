@@ -49,7 +49,7 @@ const Footer = () => {
           <Link to="/shipping-policy" onClick={handleScrollTop}>Shipping Policy</Link>
           <Link to="/return-policy" onClick={handleScrollTop}>Return &amp; Exchange</Link>
           <Link to="/privacy-policy" onClick={handleScrollTop}>Privacy Policy</Link>
-          <Link to="/terms-of-service" onClick={handleScrollTop}>Terms of Service</Link>
+          <Link to="/terms-and-conditions" onClick={handleScrollTop}>Terms and Conditions</Link>
         </nav>
 
         {(email || phone) && (

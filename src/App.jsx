@@ -37,7 +37,7 @@ const Admin = lazy(() => import('./pages/Admin'));
 const RouteFallback = () => null;
 
 const PrivacyPolicy = () => <PolicyPage type="privacy" />;
-const TermsOfService = () => <PolicyPage type="terms" />;
+const TermsAndConditions = () => <PolicyPage type="terms" />;
 const ShippingPolicy = () => <PolicyPage type="shipping" />;
 
 function App() {
@@ -69,7 +69,10 @@ function App() {
                       <Route path="/return-policy" element={<ReturnPolicy />} />
                       <Route path="/refund-policy" element={<ReturnPolicy />} />
                       <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-                      <Route path="/terms-of-service" element={<TermsOfService />} />
+                      <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+                      <Route path="/terms-of-service" element={<TermsAndConditions />} />
+                      <Route path="/terms" element={<TermsAndConditions />} />
+                      <Route path="/terms-and-condition" element={<TermsAndConditions />} />
                       <Route path="/shipping-policy" element={<ShippingPolicy />} />
                       <Route path="/admin" element={<Admin />} />
                       <Route path="/all-products" element={<AllProducts />} />

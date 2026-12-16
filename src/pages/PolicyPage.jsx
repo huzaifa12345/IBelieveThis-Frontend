@@ -15,10 +15,10 @@ const META = {
     description: `Privacy Policy for ${SITE_NAME} — how we handle customer data, cookies, and Stripe payments.`,
   },
   terms: {
-    title: 'Terms of Service',
-    path: '/terms-of-service',
+    title: 'Terms and Conditions',
+    path: '/terms-and-conditions',
     key: 'policy_terms',
-    description: `Terms of Service for shopping at ${SITE_NAME}.`,
+    description: `Terms and Conditions for shopping at ${SITE_NAME}.`,
   },
   shipping: {
     title: 'Shipping Policy',

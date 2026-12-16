@@ -128,7 +128,7 @@ const Register = () => {
             <label className="lg-remember">
               <input type="checkbox" checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)} />
               <span style={{ fontSize: '0.85rem' }}>
-                I agree to the <Link to="/terms" className="lg-forgot">Terms</Link> & <Link to="/privacy" className="lg-forgot">Privacy Policy</Link>
+                I agree to the <Link to="/terms-and-conditions" className="lg-forgot">Terms and Conditions</Link> & <Link to="/privacy-policy" className="lg-forgot">Privacy Policy</Link>
               </span>
             </label>
           </div>
