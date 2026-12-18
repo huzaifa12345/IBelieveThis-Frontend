@@ -12,6 +12,11 @@ import { categoryIntro } from '../src/content/categoryIntros.js';
 import { GUIDES } from '../src/content/guides.js';
 import { SIZE_GUIDE } from '../src/content/sizeGuide.js';
 import { heroImage, heroSrcSet, heroPreloadAttrs } from '../src/utils/cloudinary.js';
+import {
+  PUBLIC_INDEXABLE_STATIC_PATHS,
+  PUBLIC_NON_INDEXABLE_PRERENDER_PATHS,
+  TERMS_ALIAS_PATHS,
+} from './publicStaticPaths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -306,11 +311,20 @@ async function main() {
       'We do not sell personal data. Payments are processed by Stripe. Contact us for privacy requests.',
     ],
     [
-      '/terms-of-service',
-      'Terms of Service | IBelieveThis',
-      'Terms of Service for shopping at IBelieveThis.',
-      'Terms of Service',
+      '/terms-and-conditions',
+      'Terms and Conditions | IBelieveThis',
+      'Terms and Conditions for shopping at IBelieveThis.',
+      'Terms and Conditions',
       'By using this site you agree to these terms. Questions? <a href="' + SITE + '/contact">Contact</a>.',
+    ],
+    [
+      '/refund-policy',
+      'Return & Exchange Policy | IBelieveThis',
+      'Return and exchange rules for IBelieveThis motorcycle gear orders.',
+      'Return & Exchange Policy',
+      'Eligible returns and exchanges follow the rules on this page. Start a request via <a href="' +
+        SITE +
+        '/contact">Contact</a>.',
     ],
     [
       '/shipping-policy',
@@ -323,7 +337,12 @@ async function main() {
     writeRoute(
       p,
       withSeoBody(
-        injectHead(template, { title, description: desc, path: p }),
+        injectHead(template, {
+          title,
+          description: desc,
+          // Alias of the return policy — canonical stays on /return-policy
+          path: p === '/refund-policy' ? '/return-policy' : p,
+        }),
         `<h1>${h1}</h1><p>${body}</p>`
       )
     );
@@ -583,7 +602,7 @@ ${catLines || `- Browse categories from the home page: ${SITE}/`}
 - Shipping Policy: ${SITE}/shipping-policy
 - Return & Exchange Policy: ${SITE}/return-policy
 - Privacy Policy: ${SITE}/privacy-policy
-- Terms of Service: ${SITE}/terms-of-service
+- Terms and Conditions: ${SITE}/terms-and-conditions
 
 ## Guides
 
@@ -768,6 +787,30 @@ ${sizesHtml}
 </article>`
       )
     );
+  }
+
+  const prerenderedFile = (routePath) => {
+    if (routePath === '/') return path.join(distDir, 'index.html');
+    return path.join(distDir, routePath.replace(/^\//, ''), 'index.html');
+  };
+  const requiredPaths = [
+    ...PUBLIC_INDEXABLE_STATIC_PATHS,
+    ...PUBLIC_NON_INDEXABLE_PRERENDER_PATHS,
+  ];
+  const missing = requiredPaths.filter((routePath) => !fs.existsSync(prerenderedFile(routePath)));
+  if (missing.length) {
+    console.error('Prerender missing required routes:', missing.join(', '));
+    process.exit(1);
+  }
+  const leftoverAliases = TERMS_ALIAS_PATHS.filter((routePath) =>
+    fs.existsSync(prerenderedFile(routePath))
+  );
+  if (leftoverAliases.length) {
+    console.error(
+      'Terms aliases must 301, not prerender as 200:',
+      leftoverAliases.join(', ')
+    );
+    process.exit(1);
   }
 
   console.log('Prerender complete.');
