@@ -718,7 +718,7 @@ const Checkout = () => {
               <div className="mb-4">
                 {items.map((item) => (
                   <div key={item.id} className="ch-summary-item">
-                    <img src={item.image_url || '/placeholder.png'} alt="" className="ch-item-thumb" />
+                    <img src={item.image_url || '/placeholder.png'} alt={item.name || 'Product'} className="ch-item-thumb" />
                     <div className="flex-grow-1">
                       <p className="ch-item-name">{item.name}</p>
                       <p className="ch-item-qty">Qty: {item.quantity} x ${Number(item.price).toFixed(2)}</p>

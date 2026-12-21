@@ -8,15 +8,20 @@ import SideDrawer from '../components/SideDrawer';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import FilterBar from '../components/FilterBar';
-import { productPath, setPageSeo } from '../utils/seo';
+import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, buildItemListSchema } from '../utils/seo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
+import { buildMetaDescription } from '../utils/textSeo';
+import { useStoreSettings } from '../hooks/useStoreSettings';
 import '../assets/css/AllProducts.css';
+
+const FILTER_PARAM_KEYS = ['search', 'sort', 'sortBy', 'minPrice', 'maxPrice', 'priceMin', 'priceMax', 'page', 'category'];
 
 const AllProducts = () => {
   const navigate = useNavigate();
   const { handleAddToCart } = useCardAddToCart();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { settings } = useStoreSettings();
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,13 +35,50 @@ const AllProducts = () => {
   const [priceMax, setPriceMax] = useState('');
 
   useEffect(() => {
+    const hasFilterParams =
+      FILTER_PARAM_KEYS.some((key) => {
+        const value = searchParams.get(key);
+        return value != null && String(value).trim() !== '';
+      }) ||
+      searchQuery ||
+      priceMin !== '' ||
+      priceMax !== '' ||
+      currentPage > 1 ||
+      (sortBy && sortBy !== 'created_at');
+
+    const query = searchParams.toString();
+    const path = hasFilterParams && query ? `/all-products?${query}` : '/all-products';
     setPageSeo({
       title: 'Shop All Products',
-      description:
+      description: buildMetaDescription(
         'Browse the full IBelieveThis catalog — motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats and patches.',
-      path: '/all-products',
+        { settings }
+      ),
+      path,
+      robots: hasFilterParams
+        ? 'noindex, follow'
+        : 'index, follow, max-image-preview:large',
     });
-  }, []);
+  }, [searchParams, searchQuery, sortBy, currentPage, priceMin, priceMax, settings]);
+
+  useEffect(() => {
+    if (!products.length) {
+      removeJsonLd('seo-itemlist-jsonld');
+      return undefined;
+    }
+    injectJsonLd(
+      'seo-itemlist-jsonld',
+      buildItemListSchema(
+        products.map((p) => ({
+          name: p.name,
+          url: absoluteUrl(productPath(p)),
+          image: (p.images && p.images[0]) || p.image_url,
+        })),
+        { name: 'All products', url: absoluteUrl('/all-products') }
+      )
+    );
+    return () => removeJsonLd('seo-itemlist-jsonld');
+  }, [products]);
 
   useEffect(() => {
     const q = searchParams.get('search') || '';

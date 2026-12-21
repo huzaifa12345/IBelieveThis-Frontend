@@ -86,6 +86,13 @@ export function heroImage(url, width = 640) {
   return cloudinaryUrl(url, { width, crop: 'limit', quality: 'auto:eco' }) || url || '';
 }
 
+/** Open Graph / Twitter share image — exactly 1200×630, c_fill. */
+export function ogShareImage(url) {
+  if (!url) return '';
+  if (!isCloudinaryUrl(url)) return url;
+  return cloudinaryUrl(url, { width: 1200, height: 630, crop: 'fill' });
+}
+
 /** Product / category cards: 300 / 600 */
 export function cardSrcSet(url) {
   if (!isCloudinaryUrl(url)) return undefined;

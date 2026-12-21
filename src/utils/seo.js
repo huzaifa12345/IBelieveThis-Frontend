@@ -1,3 +1,6 @@
+import { ogShareImage } from './cloudinary.js';
+import { formatPageTitle } from './textSeo.js';
+
 export const SITE_URL = 'https://www.ibelievethis.us';
 export const SITE_NAME = 'IBelieveThis';
 export const SITE_TAGLINE =
@@ -47,6 +50,7 @@ export function categoryPath(category) {
 
 /**
  * Update document head for SEO / AEO / social preview without extra deps.
+ * @param {{ robots?: string, titleMaxLen?: number }} [opts]
  */
 export function setPageSeo({
   title,
@@ -55,15 +59,18 @@ export function setPageSeo({
   image,
   type = 'website',
   noindex = false,
+  robots,
+  titleMaxLen,
 } = {}) {
   const fullTitle = title
-    ? (title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`)
-    : `${SITE_NAME} | ${SITE_TAGLINE}`;
+    ? formatPageTitle(title, { siteName: SITE_NAME, maxLen: titleMaxLen })
+    : formatPageTitle(SITE_TAGLINE, { siteName: SITE_NAME });
   const desc = description || SITE_TAGLINE;
   const url = absoluteUrl(path);
-  const imageUrl = image
+  const rawImage = image
     ? (image.startsWith('http') ? image : absoluteUrl(image))
     : SITE_OG_IMAGE;
+  const imageUrl = ogShareImage(rawImage) || rawImage;
 
   document.title = fullTitle;
 
@@ -78,10 +85,14 @@ export function setPageSeo({
     });
   };
 
+  const robotsContent =
+    robots ||
+    (noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large');
+
   upsert('meta[name="description"]', { name: 'description', content: desc });
   upsert('meta[name="robots"]', {
     name: 'robots',
-    content: noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
+    content: robotsContent,
   });
   upsert('link[rel="canonical"]', { rel: 'canonical', href: url });
 
@@ -98,6 +109,11 @@ export function setPageSeo({
   upsert('meta[name="twitter:title"]', { name: 'twitter:title', content: fullTitle });
   upsert('meta[name="twitter:description"]', { name: 'twitter:description', content: desc });
   upsert('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
+
+  const bingToken = (import.meta.env.VITE_BING_VERIFICATION_TOKEN || '').trim();
+  if (bingToken) {
+    upsert('meta[name="msvalidate.01"]', { name: 'msvalidate.01', content: bingToken });
+  }
 }
 
 export function injectJsonLd(id, data) {
@@ -164,5 +180,22 @@ export function buildOrganizationSchema(settings = {}) {
     sameAs,
     contactPoint,
     areaServed: { '@type': 'Country', name: 'United States' },
+  };
+}
+
+export function buildItemListSchema(items = [], { name, url } = {}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    ...(name ? { name } : {}),
+    ...(url ? { url } : {}),
+    numberOfItems: items.length,
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      url: item.url,
+      ...(item.image ? { image: item.image } : {}),
+    })),
   };
 }

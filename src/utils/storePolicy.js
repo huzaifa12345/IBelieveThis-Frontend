@@ -5,7 +5,8 @@
  */
 
 export const DEFAULT_SHIPPING_COST_USD = 0;
-export const DEFAULT_RETURN_WINDOW_DAYS = 15;
+/** Fallback only when return_window_days is missing from settings. Live store currently uses 10. */
+export const DEFAULT_RETURN_WINDOW_DAYS = 10;
 export const HANDLING_DAYS = { min: 0, max: 2 };
 export const TRANSIT_DAYS = { min: 3, max: 7 };
 

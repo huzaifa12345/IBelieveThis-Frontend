@@ -10,9 +10,19 @@ import { fileURLToPath } from 'url';
 import { buildSiteFaqs, faqsForCategory, toFaqPageSchema } from '../src/content/faqs.js';
 import { categoryIntro } from '../src/content/categoryIntros.js';
 import { GUIDES } from '../src/content/guides.js';
-import { SIZE_GUIDE } from '../src/content/sizeGuide.js';
-import { heroImage, heroSrcSet, heroPreloadAttrs } from '../src/utils/cloudinary.js';
+import {
+  aboutPageHtml,
+  contactPageHtml,
+  privacyPolicyHtml,
+  returnPolicyHtml,
+  shippingPolicyHtml,
+  sizeGuideHtml,
+  termsPolicyHtml,
+} from '../src/content/prerenderPageBodies.js';
+import { heroImage, heroPreloadAttrs, ogShareImage } from '../src/utils/cloudinary.js';
 import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
+import { buildMetaDescription, formatPageTitle, productImageAlt, truncateAtWordBoundary } from '../src/utils/textSeo.js';
+import { getReturnConfig, returnPolicySummary, shippingPolicySummary } from '../src/utils/storePolicy.js';
 import {
   PUBLIC_INDEXABLE_STATIC_PATHS,
   PUBLIC_NON_INDEXABLE_PRERENDER_PATHS,
@@ -54,6 +64,8 @@ const escapeHtml = (s) =>
     .replace(/"/g, '&quot;');
 
 const stripText = (s, max = 5000) => cleanPlainText(s, max);
+const BING_TOKEN = (process.env.BING_VERIFICATION_TOKEN || process.env.VITE_BING_VERIFICATION_TOKEN || '').trim();
+const INDEXNOW_KEY = (process.env.INDEXNOW_KEY || process.env.VITE_INDEXNOW_KEY || '').trim();
 
 const ALLOW_EMPTY_PRERENDER = process.env.ALLOW_EMPTY_PRERENDER === '1';
 const FETCH_ATTEMPTS = 5;
@@ -125,16 +137,20 @@ async function fetchAllProducts(apiBase) {
   return products;
 }
 
-function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap, noindex = false } = {}) {
+function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap, noindex = false, titleMaxLen } = {}) {
   const url = `${SITE}${pagePath}`;
-  const img = image || `${SITE}/og-image.jpg`;
-  const safeTitle = escapeHtml(title);
+  const rawImg = image || `${SITE}/og-image.jpg`;
+  const img = ogShareImage(rawImg) || rawImg;
+  const safeTitle = escapeHtml(formatPageTitle(title, { maxLen: titleMaxLen }));
   const safeDesc = escapeHtml(description);
   let out = html;
   // Idempotent: strip prior prerender hero tags if build re-ran on dirty dist
   out = out.replace(/<link\s+rel="preload"\s+as="image"[^>]*>\s*/gi, '');
   out = out.replace(/<script>\s*window\.__HERO_BOOTSTRAP__\s*=[\s\S]*?<\/script>\s*/gi, '');
   out = out.replace(/<div id="lcp-hero-shell"[\s\S]*?<\/div>\s*/i, '');
+  out = out.replace(/<html[^>]*>/i, '<html lang="en-US">');
+  out = out.replace(/<meta name="geo\.region"[^>]*>\s*/gi, '');
+  out = out.replace(/<meta name="geo\.placename"[^>]*>\s*/gi, '');
   out = out.replace(/<title>[^<]*<\/title>/i, `<title>${safeTitle}</title>`);
   out = out.replace(
     /<meta name="description" content="[^"]*"\s*\/?>/i,
@@ -152,6 +168,8 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
     `<meta property="og:description" content="${safeDesc}" />`
   );
   out = out.replace(/<meta property="og:image" content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escapeHtml(img)}" />`);
+  out = out.replace(/<meta property="og:image:width" content="[^"]*"\s*\/?>/i, `<meta property="og:image:width" content="1200" />`);
+  out = out.replace(/<meta property="og:image:height" content="[^"]*"\s*\/?>/i, `<meta property="og:image:height" content="630" />`);
   out = out.replace(/<meta property="og:type" content="[^"]*"\s*\/?>/i, `<meta property="og:type" content="${type}" />`);
   out = out.replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${safeTitle}" />`);
   out = out.replace(
@@ -159,6 +177,19 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
     `<meta name="twitter:description" content="${safeDesc}" />`
   );
   out = out.replace(/<meta name="twitter:image" content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escapeHtml(img)}" />`);
+  if (BING_TOKEN) {
+    if (/name="msvalidate\.01"/.test(out)) {
+      out = out.replace(
+        /<meta name="msvalidate\.01" content="[^"]*"\s*\/?>/i,
+        `<meta name="msvalidate.01" content="${escapeHtml(BING_TOKEN)}" />`
+      );
+    } else {
+      out = out.replace(
+        '</head>',
+        `  <meta name="msvalidate.01" content="${escapeHtml(BING_TOKEN)}" />\n  </head>`
+      );
+    }
+  }
 
   // Single-URL preload (no imagesrcset) — retina + 100vw was selecting 1200w on mobile
   const preloadTag = heroPreload?.href
@@ -365,19 +396,21 @@ async function main() {
     );
   }
 
+  const returns = getReturnConfig(settings);
+
   writeRoute(
     '/about',
     withSeoBody(
       injectHead(template, {
-        title: 'About IBelieveThis | Motorcycle Biker Gear',
-        description:
+        title: 'About',
+        description: buildMetaDescription(
           'IBelieveThis is a US biker gear shop for motorcycle guardian bells, boots, jackets, gloves, hats and patches. Also on Etsy.',
+          { settings }
+        ),
         path: '/about',
         jsonLd: orgSchema(),
       }),
-      `<h1>About IBelieveThis</h1>
-<p>IBelieveThis is a motorcycle lifestyle shop for US riders — guardian bells, boots, jackets, gloves, hats and patches. We also sell on <a href="${ETSY}">Etsy</a>. Ships from the USA. Support details are on our <a href="${SITE}/contact">Contact</a> page.</p>
-<p><a href="${SITE}/faq">FAQ</a> · <a href="${SITE}/guides">Guides</a> · <a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Returns</a></p>`
+      aboutPageHtml(settings, SITE)
     )
   );
 
@@ -385,105 +418,142 @@ async function main() {
     '/contact',
     withSeoBody(
       injectHead(template, {
-        title: 'Contact | IBelieveThis',
-        description: 'Contact IBelieveThis for motorcycle gear orders, sizing help, and support.',
+        title: 'Contact',
+        description: buildMetaDescription(
+          'Contact IBelieveThis for motorcycle gear orders, sizing help, and support.',
+          { settings }
+        ),
         path: '/contact',
       }),
-      `<h1>Contact IBelieveThis</h1>
-<p>Questions about sizing, shipping, returns, or an order? Use the contact form on this page or email the support address shown in store settings. We serve customers in the United States. Typical reply time is listed on the live Contact page.</p>
-<p><a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Return Policy</a> · <a href="${SITE}/faq">FAQ</a> · <a href="${ETSY}">Etsy shop</a></p>`
+      contactPageHtml(settings, SITE)
     )
   );
 
-  for (const [p, title, desc, h1, body] of [
-    [
-      '/return-policy',
-      'Return & Exchange Policy | IBelieveThis',
-      'Return and exchange rules for IBelieveThis motorcycle gear orders.',
-      'Return & Exchange Policy',
-      'Eligible returns and exchanges follow the rules on this page. Start a request via <a href="' +
-        SITE +
-        '/contact">Contact</a>.',
-    ],
-    [
-      '/privacy-policy',
-      'Privacy Policy | IBelieveThis',
-      'How IBelieveThis handles customer data, cookies, and Stripe payments.',
-      'Privacy Policy',
-      'We do not sell personal data. Payments are processed by Stripe. Contact us for privacy requests.',
-    ],
-    [
-      '/terms-and-conditions',
-      'Terms and Conditions | IBelieveThis',
-      'Terms and Conditions for shopping at IBelieveThis.',
-      'Terms and Conditions',
-      'By using this site you agree to these terms. Questions? <a href="' + SITE + '/contact">Contact</a>.',
-    ],
-    [
-      '/shipping-policy',
-      'Shipping Policy | IBelieveThis',
-      'Shipping, processing times, carriers and tracking for IBelieveThis.',
-      'Shipping Policy',
-      'Orders ship from the USA. Processing windows, carriers, and tracking are described on this page. Rates appear at checkout.',
-    ],
-  ]) {
-    writeRoute(
-      p,
-      withSeoBody(
-        injectHead(template, {
-          title,
-          description: desc,
-          path: p,
-        }),
-        `<h1>${h1}</h1><p>${body}</p>`
-      )
-    );
-  }
+  writeRoute(
+    '/return-policy',
+    withSeoBody(
+      injectHead(template, {
+        title: 'Return & Exchange Policy',
+        description: buildMetaDescription(
+          `${returns.days}-day money-back guarantee and exchanges at IBelieveThis.`,
+          { settings }
+        ),
+        path: '/return-policy',
+      }),
+      returnPolicyHtml(settings, SITE)
+    )
+  );
 
-  // FAQ
+  writeRoute(
+    '/privacy-policy',
+    withSeoBody(
+      injectHead(template, {
+        title: 'Privacy Policy',
+        description: buildMetaDescription(
+          'How IBelieveThis handles customer data, cookies, and Stripe payments.',
+          { settings }
+        ),
+        path: '/privacy-policy',
+      }),
+      privacyPolicyHtml(settings, SITE)
+    )
+  );
+
+  writeRoute(
+    '/terms-and-conditions',
+    withSeoBody(
+      injectHead(template, {
+        title: 'Terms and Conditions',
+        description: buildMetaDescription('Terms and Conditions for shopping at IBelieveThis.', {
+          settings,
+        }),
+        path: '/terms-and-conditions',
+      }),
+      termsPolicyHtml(settings, SITE)
+    )
+  );
+
+  writeRoute(
+    '/shipping-policy',
+    withSeoBody(
+      injectHead(template, {
+        title: 'Shipping Policy',
+        description: buildMetaDescription(
+          'Shipping, processing times, carriers and tracking for IBelieveThis.',
+          { settings }
+        ),
+        path: '/shipping-policy',
+      }),
+      shippingPolicyHtml(settings, SITE)
+    )
+  );
+
   writeRoute(
     '/faq',
     withSeoBody(
       injectHead(template, {
-        title: 'FAQ | IBelieveThis Motorcycle Gear',
-        description:
+        title: 'FAQ',
+        description: buildMetaDescription(
           'Answers about guardian bells, sizing, shipping, returns, care, and contacting IBelieveThis.',
+          { settings }
+        ),
         path: '/faq',
         jsonLd: [orgSchema(), toFaqPageSchema(siteFaqs)],
       }),
       `<h1>Frequently Asked Questions</h1>
-<p>Short answers for US riders shopping guardian bells, boots, jackets, gloves, and more. Shipping and return amounts are not listed here — see the linked policy pages.</p>
+<p>Short answers for US riders shopping guardian bells, boots, jackets, gloves, and more. ${escapeHtml(shippingPolicySummary(settings))}</p>
 ${faqHtml(siteFaqs)}
 <p><a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Returns</a> · <a href="${SITE}/contact">Contact</a> · <a href="${SITE}/size-guide">Size Guide</a></p>`
     )
   );
 
-  // Size guide
   writeRoute(
     '/size-guide',
     withSeoBody(
       injectHead(template, {
-        title: 'Size Guide | Boots, Jackets, Gloves & Hats | IBelieveThis',
-        description: SIZE_GUIDE.description,
+        title: 'Size Guide',
+        description: buildMetaDescription(
+          'How to measure for motorcycle boots, jackets, riding gloves, and hats at IBelieveThis.',
+          { settings }
+        ),
         path: '/size-guide',
       }),
-      `<h1>${escapeHtml(SIZE_GUIDE.title)}</h1>
-<p>${escapeHtml(SIZE_GUIDE.description)}</p>
-${SIZE_GUIDE.sections
-  .map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p>`)
-  .join('\n')}
-<p><a href="${SITE}/faq">FAQ</a> · <a href="${SITE}/contact">Contact</a></p>`
+      sizeGuideHtml(SITE)
     )
   );
 
   // Guides index + articles
+  const guidesItemList = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Motorcycle Gear Guides',
+    url: `${SITE}/guides`,
+    numberOfItems: GUIDES.length,
+    itemListElement: GUIDES.map((g, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: g.title,
+      url: `${SITE}/guides/${g.slug}`,
+    })),
+  };
+  const guidesCollection = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Motorcycle Gear Guides',
+    url: `${SITE}/guides`,
+    description: 'Guides on guardian bells, hanging tips, and choosing biker boots from IBelieveThis.',
+  };
   writeRoute(
     '/guides',
     withSeoBody(
       injectHead(template, {
-        title: 'Motorcycle Gear Guides | IBelieveThis',
-        description: 'Guides on guardian bells, hanging tips, and choosing biker boots from IBelieveThis.',
+        title: 'Motorcycle Gear Guides',
+        description: buildMetaDescription(
+          'Guides on guardian bells, hanging tips, and choosing biker boots from IBelieveThis.',
+          { settings }
+        ),
         path: '/guides',
+        jsonLd: [guidesItemList, guidesCollection],
       }),
       `<h1>Motorcycle Gear Guides</h1>
 <p>Practical articles for US riders — guardian bell tradition, hanging tips, and boot fit basics.</p>
@@ -513,8 +583,8 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
       `/guides/${g.slug}`,
       withSeoBody(
         injectHead(template, {
-          title: `${g.title} | IBelieveThis`,
-          description: g.description,
+          title: g.title,
+          description: buildMetaDescription(g.description, { settings }),
           path: `/guides/${g.slug}`,
           type: 'article',
           jsonLd: [articleLd, orgSchema()],
@@ -530,17 +600,48 @@ ${g.sections.map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p
     );
   }
 
+  const allProductsGrid = products
+    .map((p) => {
+      const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || `${SITE}/og-image.jpg`;
+      const price = String(p.discount_price || p.price || '');
+      return `<li>
+<a href="${SITE}/product/${productSlug(p)}">
+<img src="${escapeHtml(img)}" alt="${escapeHtml(productImageAlt(p.name, 0))}" width="300" height="300" loading="lazy" />
+<span>${escapeHtml(p.name)}</span>
+</a>
+${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
+</li>`;
+    })
+    .join('\n');
+  const allProductsItemList = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'All products',
+    url: `${SITE}/all-products`,
+    numberOfItems: products.length,
+    itemListElement: products.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: p.name,
+      url: `${SITE}/product/${productSlug(p)}`,
+      image: (Array.isArray(p.images) && p.images[0]) || p.image_url || undefined,
+    })),
+  };
   writeRoute(
     '/all-products',
     withSeoBody(
       injectHead(template, {
-        title: 'Shop All Products | IBelieveThis',
-        description:
+        title: 'Shop All Products',
+        description: buildMetaDescription(
           'Browse motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats and patches.',
+          { settings }
+        ),
         path: '/all-products',
+        jsonLd: [allProductsItemList],
       }),
       `<h1>Shop All Products</h1>
-<p>Full IBelieveThis catalog — motorcycle guardian bells, biker boots, jackets, gloves, hats and patches. Ships from the USA.</p>`
+<p>Full IBelieveThis catalog — motorcycle guardian bells, biker boots, jackets, gloves, hats and patches. ${escapeHtml(shippingPolicySummary(settings))}</p>
+<ul class="product-grid">${allProductsGrid || '<li>No products listed yet.</li>'}</ul>`
     )
   );
 
@@ -571,7 +672,7 @@ ${g.sections.map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p
         .join('');
       return `<section>
 <h2><a href="${SITE}/category/${slug}">${escapeHtml(cat.name)}</a></h2>
-<p>${escapeHtml(stripText(categoryIntro(cat), 280))}</p>
+<p>${escapeHtml(truncateAtWordBoundary(categoryIntro(cat), 280))}</p>
 ${links ? `<ul>${links}</ul>` : `<p><a href="${SITE}/category/${slug}">Shop ${escapeHtml(cat.name)}</a></p>`}
 </section>`;
     })
@@ -640,7 +741,7 @@ Etsy: ${ETSY}
 
 ## Brand summary
 
-IBelieveThis is an online motorcycle lifestyle store for riders in the United States. We sell motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats, and patches. Product pages include descriptions, photos, pricing, availability, and sizes when applicable. Shipping, returns, and support details are published on dedicated policy pages (amounts and rates are calculated at checkout and are not listed here).
+IBelieveThis is an online motorcycle lifestyle store for riders in the United States. We sell motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats, and patches. Product pages include descriptions, photos, pricing, availability, and sizes when applicable. ${shippingPolicySummary(settings)} ${returnPolicySummary(settings)}
 
 ## Shop categories
 
@@ -684,14 +785,16 @@ ${catLines || `- Browse categories from the home page: ${SITE}/`}
     const catProducts = products.filter((p) => p.category_id === cat.id);
     const faqs = faqsForCategory(cat, settings);
     const productLinks = catProducts
-      .map(
-        (p) =>
-          `<li><a href="${SITE}/product/${productSlug(p)}">${escapeHtml(p.name)}</a>${
-            p.discount_price || p.price
-              ? ` — $${escapeHtml(String(p.discount_price || p.price))}`
-              : ''
-          }</li>`
-      )
+      .map((p) => {
+        const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || '';
+        return `<li>
+<a href="${SITE}/product/${productSlug(p)}">
+${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(productImageAlt(p.name, 0))}" width="300" height="300" loading="lazy" />` : ''}
+<span>${escapeHtml(p.name)}</span>
+</a>
+${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || p.price))} USD</span>` : ''}
+</li>`;
+      })
       .join('');
 
     const breadcrumb = {
@@ -703,22 +806,36 @@ ${catLines || `- Browse categories from the home page: ${SITE}/`}
         { '@type': 'ListItem', position: 3, name: cat.name, item: `${SITE}${pathName}` },
       ],
     };
+    const itemList = {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: cat.name,
+      url: `${SITE}${pathName}`,
+      numberOfItems: catProducts.length,
+      itemListElement: catProducts.map((p, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: p.name,
+        url: `${SITE}/product/${productSlug(p)}`,
+        image: (Array.isArray(p.images) && p.images[0]) || p.image_url || undefined,
+      })),
+    };
 
     writeRoute(
       pathName,
       withSeoBody(
         injectHead(template, {
-          title: `${cat.name} | IBelieveThis`,
-          description: stripText(intro, 160),
+          title: cat.name,
+          description: buildMetaDescription(intro, { settings }),
           path: pathName,
           image: cat.image_url || `${SITE}/og-image.jpg`,
-          jsonLd: [breadcrumb, toFaqPageSchema(faqs), orgSchema()],
+          jsonLd: [breadcrumb, itemList, toFaqPageSchema(faqs), orgSchema()],
         }),
         `<h1>${escapeHtml(cat.name)}</h1>
 <p>${escapeHtml(intro)}</p>
-<nav><a href="${SITE}/">Home</a> › <a href="${SITE}/all-products">Shop</a> › ${escapeHtml(cat.name)}</nav>
+<nav aria-label="Breadcrumb"><a href="${SITE}/">Home</a> › <a href="${SITE}/all-products">Shop</a> › ${escapeHtml(cat.name)}</nav>
 <h2>Products in ${escapeHtml(cat.name)}</h2>
-<ul>${productLinks || '<li>No products listed yet.</li>'}</ul>
+<ul class="product-grid">${productLinks || '<li>No products listed yet.</li>'}</ul>
 <h2>FAQ about ${escapeHtml(cat.name)}</h2>
 ${faqHtml(faqs)}
 <p><a href="${SITE}/size-guide">Size Guide</a> · <a href="${SITE}/shipping-policy">Shipping</a> · <a href="${SITE}/contact">Contact</a></p>`
@@ -737,7 +854,7 @@ ${faqHtml(faqs)}
     const uniqueImgs = [...new Set(images)];
     const img = uniqueImgs[0] || `${SITE}/og-image.jpg`;
     const fullDesc = stripText(p.description || `${p.name} from IBelieveThis.`, 8000);
-    const metaDesc = fullDesc.slice(0, 160);
+    const metaDesc = buildMetaDescription(fullDesc, { settings });
     const inStock = Number(p.stock_quantity) > 0;
     const catName = p.category_relation?.name || p.category || 'Motorcycle Gear';
     const catSlug = p.category_relation
@@ -753,9 +870,7 @@ ${faqHtml(faqs)}
     const imgHtml = uniqueImgs
       .map(
         (src, i) =>
-          `<img src="${escapeHtml(src)}" alt="${escapeHtml(p.name)}${
-            i ? ` — photo ${i + 1}` : ' product photo'
-          }" width="800" height="800" loading="lazy" />`
+          `<img src="${escapeHtml(src)}" alt="${escapeHtml(productImageAlt(p.name, i))}" width="800" height="800" loading="lazy" />`
       )
       .join('\n');
 
@@ -791,15 +906,16 @@ ${faqHtml(faqs)}
       pathName,
       withSeoBody(
         injectHead(template, {
-          title: `${p.name} | IBelieveThis`,
+          title: p.name,
           description: metaDesc,
           path: pathName,
           image: img,
           type: 'product',
+          titleMaxLen: 60,
           jsonLd: [productLd, breadcrumb, orgSchema()],
         }),
         `<article>
-<nav><a href="${SITE}/">Home</a> › ${
+<nav aria-label="Breadcrumb"><a href="${SITE}/">Home</a> › ${
           catSlug
             ? `<a href="${SITE}/category/${catSlug}">${escapeHtml(catName)}</a>`
             : escapeHtml(catName)
@@ -841,6 +957,16 @@ ${sizesHtml}
       leftoverAliases.join(', ')
     );
     process.exit(1);
+  }
+
+  if (INDEXNOW_KEY) {
+    fs.writeFileSync(path.join(distDir, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY, 'utf8');
+    console.log(`  ✓ /${INDEXNOW_KEY}.txt (IndexNow key file)`);
+  } else {
+    console.log('  · IndexNow inactive (INDEXNOW_KEY empty)');
+  }
+  if (!BING_TOKEN) {
+    console.log('  · Bing verification inactive (BING_VERIFICATION_TOKEN empty)');
   }
 
   console.log('Prerender complete.');
