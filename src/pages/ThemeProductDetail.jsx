@@ -373,7 +373,12 @@ import {
   SITE_NAME,
 } from '../utils/seo';
 import { buildProductJsonLd } from '../utils/productSchema';
-import { getReturnConfig } from '../utils/storePolicy';
+import {
+  getReturnConfig,
+  getShippingConfig,
+  returnPolicySummary,
+  shippingPolicySummary,
+} from '../utils/storePolicy';
 import { buildMetaDescription, productImageAlt } from '../utils/textSeo';
 import { faqsForCategory } from '../content/faqs';
 import FaqSection from '../components/FaqSection';
@@ -406,6 +411,13 @@ const ThemeProductDetail = () => {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const { settings } = useStoreSettings();
   const returnDays = getReturnConfig(settings).days;
+  const shippingCfg = getShippingConfig(settings);
+  const shipSummary = shippingPolicySummary(settings);
+  const returnSummary = returnPolicySummary(settings);
+  const brandLabel = String(product?.brand || '').trim() || SITE_NAME;
+  const skuLabel = String(product?.sku || '').trim();
+  const trustShipLabel =
+    shippingCfg.alwaysFree || shippingCfg.schemaRate === 0 ? 'Free US Shipping' : 'US Shipping';
 
   const themeColor = "#001d3d"; // Navy Blue
 
@@ -792,7 +804,7 @@ const ThemeProductDetail = () => {
                   <tbody>
                     <tr>
                       <th scope="row" className="spec-label w-35">Brand</th>
-                      <td className="spec-value">{SITE_NAME}</td>
+                      <td className="spec-value">{brandLabel}</td>
                     </tr>
                     <tr>
                       <th scope="row" className="spec-label">Category</th>
@@ -801,9 +813,15 @@ const ThemeProductDetail = () => {
                     <tr>
                       <th scope="row" className="spec-label">Availability</th>
                       <td className="spec-value">
-                        {isAvailable ? 'In Stock (Ready to Ship) — 10+' : 'Out of Stock'}
+                        {isAvailable ? 'In Stock — Ready to Ship' : 'Out of Stock'}
                       </td>
                     </tr>
+                    {skuLabel ? (
+                      <tr>
+                        <th scope="row" className="spec-label">SKU</th>
+                        <td className="spec-value">{skuLabel}</td>
+                      </tr>
+                    ) : null}
                   </tbody>
                 </table>
               </section>
@@ -870,8 +888,15 @@ const ThemeProductDetail = () => {
                 </div>
               </div>
 
+              <p className="pdp-buybox-summary mb-3">
+                {shipSummary} {returnSummary}{' '}
+                <Link to="/shipping-policy">Shipping Policy</Link>
+                {' · '}
+                <Link to="/return-policy">Return &amp; Exchange Policy</Link>
+              </p>
+
               <div className="pdp-trust-row mb-4">
-                <span><FaTruck /> Fast US Shipping</span>
+                <span><FaTruck /> {trustShipLabel}</span>
                 <span><FaUndo /> {returnDays}-Day Returns</span>
                 <span><FaLock /> Secure Checkout</span>
               </div>
@@ -883,16 +908,16 @@ const ThemeProductDetail = () => {
                   aria-expanded={shipOpen}
                   onClick={() => setShipOpen((v) => !v)}
                 >
-                  Shipping &amp; Returns
+                  Shipping &amp; Returns details
                 </button>
                 {shipOpen && (
                   <div className="pdp-accordion-body">
                     <p>
-                      Processing and delivery details are in our{' '}
-                      <Link to="/shipping-policy">Shipping Policy</Link>. Returns are accepted within{' '}
-                      <strong>{returnDays} days</strong> of delivery — see the{' '}
+                      {shipSummary} Full carrier notes are in our{' '}
+                      <Link to="/shipping-policy">Shipping Policy</Link>. {returnSummary} See the{' '}
                       <Link to="/return-policy">Return &amp; Exchange Policy</Link> or{' '}
-                      <Link to="/contact">Contact</Link> us for help.
+                      <Link to="/contact">Contact</Link> us for help. Do not ship items back until you
+                      receive return instructions.
                     </p>
                   </div>
                 )}

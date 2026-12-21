@@ -51,6 +51,7 @@ export function categoryPath(category) {
 /**
  * Update document head for SEO / AEO / social preview without extra deps.
  * @param {{ robots?: string, titleMaxLen?: number }} [opts]
+ * titleMaxLen caps the FULL <title> including " | IBelieveThis" (default 60).
  */
 export function setPageSeo({
   title,
@@ -60,11 +61,11 @@ export function setPageSeo({
   type = 'website',
   noindex = false,
   robots,
-  titleMaxLen,
+  titleMaxLen = 60,
 } = {}) {
   const fullTitle = title
     ? formatPageTitle(title, { siteName: SITE_NAME, maxLen: titleMaxLen })
-    : formatPageTitle(SITE_TAGLINE, { siteName: SITE_NAME });
+    : formatPageTitle(SITE_TAGLINE, { siteName: SITE_NAME, maxLen: titleMaxLen });
   const desc = description || SITE_TAGLINE;
   const url = absoluteUrl(path);
   const rawImage = image

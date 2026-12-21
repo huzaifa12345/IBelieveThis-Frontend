@@ -106,6 +106,7 @@ export const GuideArticle = () => {
       '@type': 'Article',
       headline: guide.title,
       description: guide.description,
+      image: guide.image || `${SITE_URL}/og-image.jpg`,
       datePublished: guide.datePublished,
       dateModified: guide.dateModified,
       author: { '@type': 'Organization', name: SITE_NAME },
@@ -140,6 +141,13 @@ export const GuideArticle = () => {
           <p className="info-body" style={{ opacity: 0.85 }}>
             By {SITE_NAME} · Updated {guide.dateModified}
           </p>
+
+          {guide.quickAnswer ? (
+            <div className="info-card mb-4">
+              <h2 className="info-card-title">Quick answer</h2>
+              <p className="info-body mb-0">{guide.quickAnswer}</p>
+            </div>
+          ) : null}
 
           {guide.sections.map((s) => (
             <section key={s.h2} className="mb-4">

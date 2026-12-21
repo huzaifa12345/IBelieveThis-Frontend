@@ -816,6 +816,17 @@
   }
 }
 
+.pdp-buybox-summary {
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+.pdp-buybox-summary a {
+  color: var(--brand-gold, #3b8fd4);
+}
+
 .pdp-trust-row {
   display: flex;
   flex-wrap: wrap;

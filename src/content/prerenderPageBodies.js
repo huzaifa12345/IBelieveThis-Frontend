@@ -149,11 +149,23 @@ ${address ? `<li><strong>Address:</strong> ${esc(address)}</li>` : ''}
 <p><a href="${site}/shipping-policy">Shipping Policy</a> · <a href="${site}/return-policy">Return Policy</a> · <a href="${site}/faq">FAQ</a></p>`;
 }
 
+function sizeTableHtml(table) {
+  if (!table?.headers?.length || !table?.rows?.length) return '';
+  const head = table.headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('');
+  const body = table.rows
+    .map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`)
+    .join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
 export function sizeGuideHtml(site) {
   return `<h1>${esc(SIZE_GUIDE.title)}</h1>
 <p>${esc(SIZE_GUIDE.description)}</p>
 ${SIZE_GUIDE.sections
-  .map((section) => `<h2>${esc(section.h2)}</h2><p>${esc(section.body)}</p>`)
+  .map(
+    (section) =>
+      `<h2>${esc(section.h2)}</h2><p>${esc(section.body)}</p>${sizeTableHtml(section.table)}`
+  )
   .join('\n')}
 <p><a href="${site}/faq">FAQ</a> · <a href="${site}/contact">Contact</a></p>`;
 }

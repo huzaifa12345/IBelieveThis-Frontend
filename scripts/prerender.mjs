@@ -564,11 +564,13 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
   );
 
   for (const g of GUIDES) {
+    const guideImage = g.image || `${SITE}/og-image.jpg`;
     const articleLd = {
       '@context': 'https://schema.org',
       '@type': 'Article',
       headline: g.title,
       description: g.description,
+      image: guideImage,
       datePublished: g.datePublished,
       dateModified: g.dateModified,
       author: { '@type': 'Organization', name: 'IBelieveThis' },
@@ -579,6 +581,9 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
       },
       mainEntityOfPage: `${SITE}/guides/${g.slug}`,
     };
+    const quickHtml = g.quickAnswer
+      ? `<h2>Quick answer</h2><p>${escapeHtml(g.quickAnswer)}</p>`
+      : '';
     writeRoute(
       `/guides/${g.slug}`,
       withSeoBody(
@@ -586,6 +591,7 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
           title: g.title,
           description: buildMetaDescription(g.description, { settings }),
           path: `/guides/${g.slug}`,
+          image: guideImage,
           type: 'article',
           jsonLd: [articleLd, orgSchema()],
         }),
@@ -593,6 +599,7 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
 <h1>${escapeHtml(g.title)}</h1>
 <p>${escapeHtml(g.description)}</p>
 <p>By IBelieveThis · Updated ${escapeHtml(g.dateModified)}</p>
+${quickHtml}
 ${g.sections.map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p>`).join('\n')}
 <ul>${g.relatedLinks.map((l) => `<li><a href="${SITE}${l.href}">${escapeHtml(l.label)}</a></li>`).join('')}</ul>
 </article>`
@@ -925,6 +932,7 @@ ${faqHtml(faqs)}
           inStock ? 'In stock' : 'Out of stock'
         }</p>
 ${p.sku ? `<p>SKU: ${escapeHtml(p.sku)}</p>` : ''}
+<p class="buybox-summary">${escapeHtml(shippingPolicySummary(settings))} ${escapeHtml(returnPolicySummary(settings))} <a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Return &amp; Exchange Policy</a></p>
 <div class="description"><p>${escapeHtml(fullDesc).replace(/\n/g, '</p><p>')}</p></div>
 ${sizesHtml}
 <figure>${imgHtml}</figure>

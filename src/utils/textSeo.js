@@ -17,7 +17,7 @@ export function buildMetaDescription(text, { min = 120, max = 155, settings } = 
 
   if (!plain) return '';
   if (plain.length <= max) {
-    return plain.length >= min || plain.length === plain.length ? plain : plain;
+    return plain;
   }
 
   const window = plain.slice(0, max);
@@ -44,22 +44,83 @@ export function truncateAtWordBoundary(text, max = 160) {
   return `${cut.replace(/[.,;:!?-]+$/, '').trim()}…`;
 }
 
+const DANGLING_SEPARATORS = /(?:\s+[-–—|&,;:/]+|\s+and|\s+or|\s+&\s*)$/i;
+
+/**
+ * Trim a title head to fit within `max` characters.
+ * Prefer cutting before a " - " / " – " / " — " separator, then at a word boundary.
+ * Strip dangling separators like " -", "&", ",".
+ */
+export function trimTitleHead(text, max) {
+  let head = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!head || head.length <= max) return head;
+
+  // Prefer keeping the portion before the first " - " style separator if it still fits
+  const sepMatch = head.match(/^(.+?)\s+[-–—]\s+/);
+  if (sepMatch && sepMatch[1].length >= Math.min(12, max) && sepMatch[1].length <= max) {
+    head = sepMatch[1].trim();
+  }
+
+  if (head.length > max) {
+    // Prefer cut just before a " - " that falls inside the budget
+    const window = head.slice(0, max + 1);
+    const dashIdx = Math.max(
+      window.lastIndexOf(' - '),
+      window.lastIndexOf(' – '),
+      window.lastIndexOf(' — ')
+    );
+    if (dashIdx >= Math.floor(max * 0.4)) {
+      head = head.slice(0, dashIdx).trim();
+    } else {
+      const slice = head.slice(0, max);
+      const lastSpace = slice.lastIndexOf(' ');
+      head = (lastSpace > Math.floor(max * 0.5) ? slice.slice(0, lastSpace) : slice).trim();
+    }
+  }
+
+  while (DANGLING_SEPARATORS.test(head)) {
+    head = head.replace(DANGLING_SEPARATORS, '').trim();
+  }
+  head = head.replace(/[-–—|&,;:/]+$/g, '').trim();
+
+  if (head.length > max) {
+    head = head.slice(0, max).replace(/\s+\S*$/, '').replace(DANGLING_SEPARATORS, '').trim();
+  }
+  return head || String(text || '').slice(0, max).trim();
+}
+
 /**
  * Build a document title that always ends with " | IBelieveThis".
- * Optional maxLen trims the leading part at a word boundary (H1 stays full).
+ * When maxLen is set (default 60), the FULL title including the suffix must be <= maxLen.
+ * The leading part is budgeted to maxLen - suffix.length and trimmed at a word/separator boundary.
  */
-export function formatPageTitle(title, { siteName = 'IBelieveThis', maxLen } = {}) {
+export function formatPageTitle(title, { siteName = 'IBelieveThis', maxLen = 60 } = {}) {
   const suffix = ` | ${siteName}`;
   let head = String(title || '').trim();
-  if (!head) return siteName;
+  if (!head) return siteName.length <= (maxLen || siteName.length) ? siteName : siteName.slice(0, maxLen);
+
   if (head.endsWith(suffix)) head = head.slice(0, -suffix.length).trim();
-  if (head.includes(siteName) && head !== siteName) {
-    // Already contains brand mid-title — keep as provided once cleaned of bad variants
-    head = head.replace(/\s*\|\s*IBelieveThis(?:\s+Motorcycle\s+Gear)?\s*$/i, '').trim();
+  head = head.replace(/\s*\|\s*IBelieveThis(?:\s+Motorcycle\s+Gear)?\s*$/i, '').trim();
+
+  if (maxLen != null) {
+    const headBudget = Math.max(1, maxLen - suffix.length);
+    if (head.length > headBudget) {
+      head = trimTitleHead(head, headBudget);
+    }
+    // Final safety: never exceed maxLen for the full string
+    let full = `${head}${suffix}`;
+    if (full.length > maxLen) {
+      head = trimTitleHead(head, Math.max(1, maxLen - suffix.length));
+      full = `${head}${suffix}`;
+      if (full.length > maxLen) {
+        return full.slice(0, maxLen);
+      }
+    }
+    return `${head}${suffix}`;
   }
-  if (maxLen && head.length > maxLen) {
-    head = truncateAtWordBoundary(head, maxLen).replace(/…$/, '').trim();
-  }
+
   return `${head}${suffix}`;
 }
 
