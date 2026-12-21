@@ -51,6 +51,7 @@
   ],
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/api/indexnow-ping", "destination": "/api/indexnow-ping" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "cleanUrls": true,

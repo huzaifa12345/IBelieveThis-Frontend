@@ -12,7 +12,9 @@ import {
   absoluteUrl,
   SITE_NAME,
   SITE_URL,
+  buildItemListSchema,
 } from '../utils/seo';
+import { buildMetaDescription } from '../utils/textSeo';
 import '../assets/css/InfoPages.css';
 
 export const GuidesIndex = () => {
@@ -21,9 +23,35 @@ export const GuidesIndex = () => {
   useEffect(() => {
     setPageSeo({
       title: 'Motorcycle Gear Guides',
-      description: `Guides on guardian bells, hanging tips, and choosing biker boots from ${SITE_NAME}.`,
+      description: buildMetaDescription(
+        `Guides on guardian bells, hanging tips, and choosing biker boots from ${SITE_NAME}.`
+      ),
       path: '/guides',
     });
+    injectJsonLd(
+      'seo-guides-itemlist-jsonld',
+      buildItemListSchema(
+        GUIDES.map((g) => ({
+          name: g.title,
+          url: absoluteUrl(`/guides/${g.slug}`),
+        })),
+        {
+          name: 'Motorcycle Gear Guides',
+          url: absoluteUrl('/guides'),
+        }
+      )
+    );
+    injectJsonLd('seo-guides-collection-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Motorcycle Gear Guides',
+      url: absoluteUrl('/guides'),
+      description: `Guides on guardian bells, hanging tips, and choosing biker boots from ${SITE_NAME}.`,
+    });
+    return () => {
+      removeJsonLd('seo-guides-itemlist-jsonld');
+      removeJsonLd('seo-guides-collection-jsonld');
+    };
   }, []);
 
   return (

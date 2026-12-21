@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { FaSearch, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
@@ -10,8 +10,9 @@ import FilterBar from '../components/FilterBar';
 import FaqSection from '../components/FaqSection';
 import { categoryIntro } from '../content/categoryIntros';
 import { faqsForCategory } from '../content/faqs';
-import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, SITE_NAME } from '../utils/seo';
+import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, SITE_NAME, buildItemListSchema } from '../utils/seo';
 import { useStoreSettings } from '../hooks/useStoreSettings';
+import { buildMetaDescription } from '../utils/textSeo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { cardImage, cardSrcSet } from '../utils/cloudinary';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
@@ -20,6 +21,7 @@ import './DynamicCategory.css';
 const DynamicCategory = () => {
   const { categorySlug } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { handleAddToCart } = useCardAddToCart();
   const { settings } = useStoreSettings();
 
@@ -46,15 +48,29 @@ const DynamicCategory = () => {
 
   useEffect(() => {
     if (!category) return;
-    const path = `/category/${categorySlug}`;
-    const desc = intro.slice(0, 160);
+    const hasFilterParams =
+      Boolean(searchParams.toString()) ||
+      Boolean(searchQuery) ||
+      priceMin !== '' ||
+      priceMax !== '' ||
+      currentPage > 1 ||
+      (sortBy && sortBy !== 'created_at');
+    const query = searchParams.toString();
+    const basePath = `/category/${categorySlug}`;
+    const path = hasFilterParams && query ? `${basePath}?${query}` : basePath;
+    const desc = buildMetaDescription(
+      intro ||
+        `Shop ${category.name} at ${SITE_NAME} — motorcycle guardian bells, biker boots, jackets, gloves and rider gear.`,
+      { settings }
+    );
     setPageSeo({
       title: category.name,
-      description:
-        desc ||
-        `Shop ${category.name} at ${SITE_NAME} — motorcycle guardian bells, biker boots, jackets, gloves and rider gear.`,
+      description: desc,
       path,
       image: category.image_url,
+      robots: hasFilterParams
+        ? 'noindex, follow'
+        : 'index, follow, max-image-preview:large',
     });
     injectJsonLd('seo-breadcrumb-jsonld', {
       '@context': 'https://schema.org',
@@ -62,11 +78,42 @@ const DynamicCategory = () => {
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
         { '@type': 'ListItem', position: 2, name: 'Shop', item: absoluteUrl('/all-products') },
-        { '@type': 'ListItem', position: 3, name: category.name, item: absoluteUrl(path) },
+        { '@type': 'ListItem', position: 3, name: category.name, item: absoluteUrl(basePath) },
       ],
     });
     return () => removeJsonLd('seo-breadcrumb-jsonld');
-  }, [category, categorySlug, intro]);
+  }, [
+    category,
+    categorySlug,
+    intro,
+    searchParams,
+    searchQuery,
+    sortBy,
+    currentPage,
+    priceMin,
+    priceMax,
+    settings,
+  ]);
+
+  useEffect(() => {
+    if (!category || !filteredProducts.length) {
+      removeJsonLd('seo-itemlist-jsonld');
+      return undefined;
+    }
+    const path = `/category/${categorySlug}`;
+    injectJsonLd(
+      'seo-itemlist-jsonld',
+      buildItemListSchema(
+        filteredProducts.map((p) => ({
+          name: p.name,
+          url: absoluteUrl(productPath(p)),
+          image: (p.images && p.images[0]) || p.image_url,
+        })),
+        { name: category.name, url: absoluteUrl(path) }
+      )
+    );
+    return () => removeJsonLd('seo-itemlist-jsonld');
+  }, [category, categorySlug, filteredProducts]);
 
   useEffect(() => {
     const fetchCategoryData = async () => {

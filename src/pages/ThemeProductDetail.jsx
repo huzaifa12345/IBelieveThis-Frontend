@@ -372,11 +372,12 @@ import {
   absoluteUrl,
   SITE_NAME,
 } from '../utils/seo';
-import { buildProductJsonLd, cleanPlainText } from '../utils/productSchema';
+import { buildProductJsonLd } from '../utils/productSchema';
 import { getReturnConfig } from '../utils/storePolicy';
+import { buildMetaDescription, productImageAlt } from '../utils/textSeo';
 import { faqsForCategory } from '../content/faqs';
 import FaqSection from '../components/FaqSection';
-import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet } from '../utils/cloudinary';
+import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet, ogShareImage } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import { trackViewContent } from '../utils/metaPixel';
@@ -507,13 +508,13 @@ const ThemeProductDetail = () => {
       /* analytics optional */
     }
 
-    const description = cleanPlainText(
+    const description = buildMetaDescription(
       product.description || `${product.name} from ${SITE_NAME}. Motorcycle & biker gear for US riders.`,
-      160
+      { settings }
     );
 
     const path = productPath(product);
-    const image = (product.images && product.images[0]) || product.image_url;
+    const image = ogShareImage((product.images && product.images[0]) || product.image_url);
 
     setPageSeo({
       title: product.name,
@@ -521,6 +522,7 @@ const ThemeProductDetail = () => {
       path,
       image,
       type: 'product',
+      titleMaxLen: 60,
     });
 
     const categoryName =
@@ -663,6 +665,25 @@ const ThemeProductDetail = () => {
       <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
 
       <div className="container py-5">
+        <nav aria-label="Breadcrumb" className="mb-3" style={{ fontSize: '0.9rem', opacity: 0.9 }}>
+          <Link to="/" className="text-decoration-none" style={{ color: 'var(--brand-primary)' }}>
+            Home
+          </Link>
+          {' › '}
+          {product.category_relation || product.category ? (
+            <>
+              <Link
+                to={categoryPath(product.category_relation || { name: product.category })}
+                className="text-decoration-none"
+                style={{ color: 'var(--brand-primary)' }}
+              >
+                {categoryName}
+              </Link>
+              {' › '}
+            </>
+          ) : null}
+          <span>{product.name}</span>
+        </nav>
         <div className="row g-5">
           {/* Images Section */}
           <div className="col-lg-6">
@@ -674,7 +695,7 @@ const ThemeProductDetail = () => {
                   sizes="(max-width: 992px) 100vw, 50vw"
                   width={1000}
                   height={1000}
-                  alt={product.name}
+                  alt={productImageAlt(product.name, 0)}
                   className="img-fluid"
                   fetchPriority="high"
                   loading="eager"
@@ -688,7 +709,7 @@ const ThemeProductDetail = () => {
                     src={cardImage(img) || img}
                     width={58}
                     height={58}
-                    alt={`${product.name} view ${i + 1}`}
+                    alt={productImageAlt(product.name, i)}
                     className={`thumb-img ${selectedImage === i ? 'active' : ''}`}
                     loading="lazy"
                     decoding="async"
