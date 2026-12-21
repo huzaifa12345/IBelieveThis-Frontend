@@ -7,15 +7,16 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { SITE_FAQS, faqsForCategory, toFaqPageSchema } from '../src/content/faqs.js';
+import { buildSiteFaqs, faqsForCategory, toFaqPageSchema } from '../src/content/faqs.js';
 import { categoryIntro } from '../src/content/categoryIntros.js';
 import { GUIDES } from '../src/content/guides.js';
 import { SIZE_GUIDE } from '../src/content/sizeGuide.js';
 import { heroImage, heroSrcSet, heroPreloadAttrs } from '../src/utils/cloudinary.js';
+import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
 import {
   PUBLIC_INDEXABLE_STATIC_PATHS,
   PUBLIC_NON_INDEXABLE_PRERENDER_PATHS,
-  TERMS_ALIAS_PATHS,
+  REDIRECT_ALIAS_PATHS,
 } from './publicStaticPaths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,17 +53,63 @@ const escapeHtml = (s) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-const stripText = (s, max = 5000) =>
-  String(s || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
+const stripText = (s, max = 5000) => cleanPlainText(s, max);
+
+const ALLOW_EMPTY_PRERENDER = process.env.ALLOW_EMPTY_PRERENDER === '1';
+const FETCH_ATTEMPTS = 5;
+const FETCH_TIMEOUT_MS = 30000;
+const API_ENV_HINT = 'Set API_ORIGIN, PRERENDER_API_ORIGIN, or VITE_API_URL.';
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return res.json();
+  let lastError;
+  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      return await res.json();
+    } catch (error) {
+      lastError = error;
+      if (attempt === FETCH_ATTEMPTS) break;
+      const delayMs = 1000 * 2 ** (attempt - 1);
+      console.warn(
+        `API fetch attempt ${attempt}/${FETCH_ATTEMPTS} failed for ${url}: ${error.message}. Retrying in ${delayMs}ms.`
+      );
+      await sleep(delayMs);
+    }
+  }
+  throw lastError;
+}
+
+function flattenSettings(settingsRes, shippingRes) {
+  const grouped = settingsRes?.data || settingsRes || {};
+  const flat = {};
+  Object.values(grouped).forEach((list) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((row) => {
+      if (row?.key) flat[row.key] = row.value ?? '';
+    });
+  });
+  if (shippingRes?.shipping) {
+    flat.shipping_standard_cost = String(shippingRes.shipping.standard_cost ?? '');
+    flat.shipping_free_threshold = String(shippingRes.shipping.free_threshold ?? '');
+    flat.shipping_standard_label = shippingRes.shipping.label || flat.shipping_standard_label || '';
+    if (shippingRes.shipping.tax_rate_percent != null) {
+      flat.tax_rate_percent = String(shippingRes.shipping.tax_rate_percent);
+    }
+  }
+  return flat;
+}
+
+function failPrerender(message) {
+  console.error(message);
+  process.exit(1);
 }
 
 async function fetchAllProducts(apiBase) {
@@ -78,7 +125,7 @@ async function fetchAllProducts(apiBase) {
   return products;
 }
 
-function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap } = {}) {
+function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap, noindex = false } = {}) {
   const url = `${SITE}${pagePath}`;
   const img = image || `${SITE}/og-image.jpg`;
   const safeTitle = escapeHtml(title);
@@ -92,6 +139,10 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
   out = out.replace(
     /<meta name="description" content="[^"]*"\s*\/?>/i,
     `<meta name="description" content="${safeDesc}" />`
+  );
+  out = out.replace(
+    /<meta name="robots" content="[^"]*"\s*\/?>/i,
+    `<meta name="robots" content="${noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}" />`
   );
   out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${url}" />`);
   out = out.replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${url}" />`);
@@ -223,12 +274,6 @@ function orgSchema() {
   };
 }
 
-function priceValidUntil() {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
 async function main() {
   if (!fs.existsSync(distDir)) {
     console.error('dist/ missing — run vite build first');
@@ -251,6 +296,60 @@ async function main() {
   console.log(`Prerender → ${SITE}`);
   console.log(`API → ${API_ORIGIN || '(none — static pages only)'}`);
 
+  let products = [];
+  let categories = [];
+  let settings = {};
+  let heroBootstrap = null;
+  if (!API_ORIGIN) {
+    if (!ALLOW_EMPTY_PRERENDER) {
+      failPrerender(`Prerender failed: API origin is missing. ${API_ENV_HINT}`);
+    }
+    console.warn(`ALLOW_EMPTY_PRERENDER=1 — continuing without catalog API. ${API_ENV_HINT}`);
+  } else {
+    try {
+      const [prods, cats, settingsRes, shippingRes] = await Promise.all([
+        fetchAllProducts(API_ORIGIN),
+        fetchJson(`${API_ORIGIN}/api/categories`),
+        fetchJson(`${API_ORIGIN}/api/website-settings`),
+        fetchJson(`${API_ORIGIN}/api/shipping`),
+      ]);
+      products = prods;
+      categories = !Array.isArray(cats) ? cats?.categories || [] : cats;
+      settings = flattenSettings(settingsRes, shippingRes);
+      console.log(`Products: ${products.length}, Categories: ${categories.length}`);
+
+      const heroRows = settingsRes?.data?.hero || settingsRes?.hero || [];
+      if (Array.isArray(heroRows)) {
+        const byKey = Object.fromEntries(heroRows.map((s) => [s.key, s.value]));
+        if (byKey.hero_slide_1) {
+          heroBootstrap = {
+            image: byKey.hero_slide_1,
+            title: byKey.hero_title_1 || 'Biker Gear & Motorcycle Guardian Bells | IBelieveThis',
+            description:
+              byKey.hero_description_1 ||
+              'Motorcycle guardian bells, biker boots, jackets and riding gloves.',
+          };
+          console.log('  ✓ hero_slide_1 for LCP preload');
+        }
+      }
+    } catch (e) {
+      if (!ALLOW_EMPTY_PRERENDER) {
+        failPrerender(
+          `Prerender failed: API unreachable after ${FETCH_ATTEMPTS} attempts (${e.message}). ${API_ENV_HINT}`
+        );
+      }
+      console.warn('ALLOW_EMPTY_PRERENDER=1 — API fetch failed:', e.message);
+    }
+  }
+
+  if ((!products.length || !categories.length) && !ALLOW_EMPTY_PRERENDER) {
+    failPrerender(
+      `Prerender failed: API returned ${products.length} products and ${categories.length} categories. ${API_ENV_HINT}`
+    );
+  }
+
+  const siteFaqs = buildSiteFaqs(settings);
+
   const shells = [
     { path: '/cart', title: `Cart | IBelieveThis`, desc: 'Your IBelieveThis shopping cart.' },
     { path: '/checkout', title: `Checkout | IBelieveThis`, desc: 'Secure checkout at IBelieveThis.' },
@@ -260,7 +359,10 @@ async function main() {
     { path: '/change-password', title: `Change Password | IBelieveThis`, desc: 'Update your password.' },
   ];
   for (const s of shells) {
-    writeRoute(s.path, injectHead(template, { title: s.title, description: s.desc, path: s.path }));
+    writeRoute(
+      s.path,
+      injectHead(template, { title: s.title, description: s.desc, path: s.path, noindex: true })
+    );
   }
 
   writeRoute(
@@ -318,15 +420,6 @@ async function main() {
       'By using this site you agree to these terms. Questions? <a href="' + SITE + '/contact">Contact</a>.',
     ],
     [
-      '/refund-policy',
-      'Return & Exchange Policy | IBelieveThis',
-      'Return and exchange rules for IBelieveThis motorcycle gear orders.',
-      'Return & Exchange Policy',
-      'Eligible returns and exchanges follow the rules on this page. Start a request via <a href="' +
-        SITE +
-        '/contact">Contact</a>.',
-    ],
-    [
       '/shipping-policy',
       'Shipping Policy | IBelieveThis',
       'Shipping, processing times, carriers and tracking for IBelieveThis.',
@@ -340,8 +433,7 @@ async function main() {
         injectHead(template, {
           title,
           description: desc,
-          // Alias of the return policy — canonical stays on /return-policy
-          path: p === '/refund-policy' ? '/return-policy' : p,
+          path: p,
         }),
         `<h1>${h1}</h1><p>${body}</p>`
       )
@@ -357,11 +449,11 @@ async function main() {
         description:
           'Answers about guardian bells, sizing, shipping, returns, care, and contacting IBelieveThis.',
         path: '/faq',
-        jsonLd: [orgSchema(), toFaqPageSchema(SITE_FAQS)],
+        jsonLd: [orgSchema(), toFaqPageSchema(siteFaqs)],
       }),
       `<h1>Frequently Asked Questions</h1>
 <p>Short answers for US riders shopping guardian bells, boots, jackets, gloves, and more. Shipping and return amounts are not listed here — see the linked policy pages.</p>
-${faqHtml(SITE_FAQS)}
+${faqHtml(siteFaqs)}
 <p><a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Returns</a> · <a href="${SITE}/contact">Contact</a> · <a href="${SITE}/size-guide">Size Guide</a></p>`
     )
   );
@@ -456,50 +548,14 @@ ${g.sections.map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p
     title: 'Page Not Found | IBelieveThis',
     description: 'This page does not exist on IBelieveThis.',
     path: '/404',
-  }).replace(
-    /<meta name="robots" content="[^"]*"\s*\/?>/i,
-    '<meta name="robots" content="noindex, nofollow" />'
-  );
+    noindex: true,
+  });
   const notFoundBody = withSeoBody(
     notFound,
     `<h1>404 — Page not found</h1><p><a href="${SITE}/">Return home</a></p>`
   );
   writeRoute('/404', notFoundBody);
   fs.writeFileSync(path.join(distDir, '404.html'), notFoundBody, 'utf8');
-
-  // Home (enriched after API if available)
-  let products = [];
-  let categories = [];
-  let heroBootstrap = null;
-  if (API_ORIGIN) {
-    try {
-      const [prods, cats, settingsRes] = await Promise.all([
-        fetchAllProducts(API_ORIGIN),
-        fetchJson(`${API_ORIGIN}/api/categories`),
-        fetchJson(`${API_ORIGIN}/api/website-settings`).catch(() => null),
-      ]);
-      products = prods;
-      categories = !Array.isArray(cats) ? cats?.categories || [] : cats;
-      console.log(`Products: ${products.length}, Categories: ${categories.length}`);
-
-      const heroRows = settingsRes?.data?.hero || settingsRes?.hero || [];
-      if (Array.isArray(heroRows)) {
-        const byKey = Object.fromEntries(heroRows.map((s) => [s.key, s.value]));
-        if (byKey.hero_slide_1) {
-          heroBootstrap = {
-            image: byKey.hero_slide_1,
-            title: byKey.hero_title_1 || 'Biker Gear & Motorcycle Guardian Bells | IBelieveThis',
-            description:
-              byKey.hero_description_1 ||
-              'Motorcycle guardian bells, biker boots, jackets and riding gloves.',
-          };
-          console.log('  ✓ hero_slide_1 for LCP preload');
-        }
-      }
-    } catch (e) {
-      console.warn('API fetch failed for catalog prerender:', e.message);
-    }
-  }
 
   const heroPreload = heroBootstrap?.image ? heroPreloadAttrs(heroBootstrap.image) : null;
 
@@ -618,18 +674,15 @@ ${catLines || `- Browse categories from the home page: ${SITE}/`}
     console.log('  ✓ /llms.txt');
   }
 
-  if (!API_ORIGIN || !products.length) {
-    console.warn('Skipping product/category deep prerender — set API_ORIGIN (or PRERENDER_API_ORIGIN)');
-    console.log('Prerender complete (static + home shell).');
-    return;
-  }
-
+  if (!products.length || !categories.length) {
+    console.warn('Skipping product/category deep prerender because the catalog is empty.');
+  } else {
   for (const cat of categories) {
     const slug = categorySlug(cat);
     const pathName = `/category/${slug}`;
     const intro = categoryIntro(cat);
     const catProducts = products.filter((p) => p.category_id === cat.id);
-    const faqs = faqsForCategory(cat);
+    const faqs = faqsForCategory(cat, settings);
     const productLinks = catProducts
       .map(
         (p) =>
@@ -712,36 +765,12 @@ ${faqHtml(faqs)}
           .join('')}</ul><p><a href="${SITE}/size-guide">Size Guide</a></p>`
       : '';
 
-    const productLd = {
-      '@context': 'https://schema.org/',
-      '@type': 'Product',
-      name: p.name,
-      image: uniqueImgs.length ? uniqueImgs : [img],
-      description: fullDesc.slice(0, 5000),
-      sku: p.sku || `SKU-${p.id}`,
-      brand: { '@type': 'Brand', name: 'IBelieveThis' },
-      category: catName,
-      offers: {
-        '@type': 'Offer',
-        url: `${SITE}${pathName}`,
-        priceCurrency: 'USD',
-        price,
-        priceValidUntil: priceValidUntil(),
-        availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        itemCondition: 'https://schema.org/NewCondition',
-        seller: { '@type': 'Organization', name: 'IBelieveThis' },
-      },
-    };
-
-    if (p.averageRating && p.reviewCount > 0) {
-      productLd.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: String(p.averageRating),
-        reviewCount: String(p.reviewCount),
-        bestRating: '5',
-        worstRating: '1',
-      };
-    }
+    const productLd = buildProductJsonLd({
+      product: p,
+      settings,
+      siteUrl: SITE,
+      siteName: 'IBelieveThis',
+    });
 
     const breadcrumb = {
       '@context': 'https://schema.org',
@@ -788,6 +817,7 @@ ${sizesHtml}
       )
     );
   }
+  }
 
   const prerenderedFile = (routePath) => {
     if (routePath === '/') return path.join(distDir, 'index.html');
@@ -802,12 +832,12 @@ ${sizesHtml}
     console.error('Prerender missing required routes:', missing.join(', '));
     process.exit(1);
   }
-  const leftoverAliases = TERMS_ALIAS_PATHS.filter((routePath) =>
+  const leftoverAliases = REDIRECT_ALIAS_PATHS.filter((routePath) =>
     fs.existsSync(prerenderedFile(routePath))
   );
   if (leftoverAliases.length) {
     console.error(
-      'Terms aliases must 301, not prerender as 200:',
+      'Alias routes must 301, not prerender as 200:',
       leftoverAliases.join(', ')
     );
     process.exit(1);

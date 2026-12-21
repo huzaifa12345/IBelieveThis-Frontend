@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
 import { Lock, Eye, EyeOff, KeyRound, Loader2, ArrowLeft, Mail } from 'lucide-react';
+import { setPageSeo } from '../utils/seo';
 import '../assets/css/login-styles.css';
 
 const ChangePassword = () => {
@@ -23,6 +24,15 @@ const ChangePassword = () => {
     confirm: false
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Change Password',
+      description: 'Update your password.',
+      path: '/change-password',
+      noindex: true,
+    });
+  }, []);
 
   useEffect(() => {
     if (user?.email) {

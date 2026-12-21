@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { setPageSeo } from '../utils/seo';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLogo } from '../context/LogoContext';
@@ -19,6 +20,15 @@ const Login = () => {
   const location = useLocation();
   const { login, isLoading } = useAuth();
   const returnTo = location.state?.from || '/';
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Login',
+      description: 'Sign in to IBelieveThis.',
+      path: '/login',
+      noindex: true,
+    });
+  }, []);
 
   const handleChange = (e) => {
     setFormData({

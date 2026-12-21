@@ -6,16 +6,15 @@ import ThemeFooter from '../components/ThemeFooter';
 import SideDrawer from '../components/SideDrawer';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { SITE_NAME, setPageSeo } from '../utils/seo';
+import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const ReturnPolicy = () => {
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
-  const { get } = useStoreSettings();
-  const days = get('return_window_days', '7');
-  const shippingRule = get(
-    'return_shipping_rule',
-    'If your item arrives damaged or incorrect, we cover return shipping. For change-of-mind returns within the return window, the customer is responsible for return shipping unless we state otherwise in writing.'
-  );
+  const { get, settings } = useStoreSettings();
+  const returnConfig = getReturnConfig(settings);
+  const days = returnConfig.days;
+  const shippingRule = returnConfig.shippingRule;
   const email = get('contact_email', '');
   const phone = get('contact_phone', '');
   const address = get('contact_address', '');

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { setPageSeo } from '../utils/seo';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLogo } from '../context/LogoContext';
@@ -21,6 +22,15 @@ const Register = () => {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const navigate = useNavigate();
   const { register, isLoading } = useAuth();
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Register',
+      description: 'Create an IBelieveThis account.',
+      path: '/register',
+      noindex: true,
+    });
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });

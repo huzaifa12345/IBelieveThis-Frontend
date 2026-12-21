@@ -42,6 +42,11 @@
       "source": "/terms-and-condition",
       "destination": "/terms-and-conditions",
       "permanent": true
+    },
+    {
+      "source": "/refund-policy",
+      "destination": "/return-policy",
+      "permanent": true
     }
   ],
   "rewrites": [

@@ -5,12 +5,17 @@ import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import SideDrawer from '../components/SideDrawer';
 import { FaqAnswerText } from '../components/FaqSection';
-import { SITE_FAQS, toFaqPageSchema } from '../content/faqs';
+import { buildSiteFaqs, toFaqPageSchema } from '../content/faqs';
 import { setPageSeo, injectJsonLd, removeJsonLd, SITE_NAME } from '../utils/seo';
+import { useStoreSettings } from '../hooks/useStoreSettings';
+import { getShippingConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const Faq = () => {
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
+  const { settings } = useStoreSettings();
+  const faqs = buildSiteFaqs(settings);
+  const shipping = getShippingConfig(settings);
 
   useEffect(() => {
     setPageSeo({
@@ -18,9 +23,9 @@ const Faq = () => {
       description: `Answers about guardian bells, sizing, shipping, returns, care, and contacting ${SITE_NAME}.`,
       path: '/faq',
     });
-    injectJsonLd('seo-faq-jsonld', toFaqPageSchema(SITE_FAQS));
+    injectJsonLd('seo-faq-jsonld', toFaqPageSchema(buildSiteFaqs(settings)));
     return () => removeJsonLd('seo-faq-jsonld');
-  }, []);
+  }, [settings]);
 
   return (
     <div className="info-page-wrapper">
@@ -36,7 +41,9 @@ const Faq = () => {
             Frequently Asked <span>Questions</span>
           </h1>
           <p className="info-lead">
-            Short answers for US riders. Shipping rates and tax are calculated at checkout — see the{' '}
+            Short answers for US riders. {shipping.alwaysFree || shipping.schemaRate === 0
+              ? 'Shipping is free on every US order. Tax is calculated at checkout — see the '
+              : 'Shipping and tax are calculated at checkout — see the '}
             <Link to="/shipping-policy" className="info-link">
               Shipping Policy
             </Link>{' '}
@@ -51,7 +58,7 @@ const Faq = () => {
             us with order questions.
           </p>
 
-          {SITE_FAQS.map((f) => (
+          {faqs.map((f) => (
             <article key={f.q} className="info-card mb-3">
               <h2 className="info-card-title" style={{ fontSize: '1.15rem' }}>
                 {f.q}

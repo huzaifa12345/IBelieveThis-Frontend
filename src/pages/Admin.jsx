@@ -19,6 +19,7 @@ import SizeManagement from '../components/Admin/SizeManagement';
 import ReviewManagement from '../components/Admin/ReviewManagement';
 import ContactMessages from '../components/Admin/ContactMessages';
 import { isSuperAdmin } from '../utils/roles';
+import { setPageSeo } from '../utils/seo';
 
 import { 
   LayoutDashboard, Package, Tags, Truck, 
@@ -41,6 +42,15 @@ const Admin = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const ADMIN_PRODUCT_PAGE_SIZE = 20;
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Admin',
+      description: 'Store admin.',
+      path: '/admin',
+      noindex: true,
+    });
+  }, []);
   
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);

@@ -15,6 +15,7 @@ import ThemeFooter from '../components/ThemeFooter';
 import { trackInitiateCheckout, trackPurchase } from '../utils/metaPixel';
 import { gaBeginCheckout, gaPurchase } from '../utils/ga4';
 import { trackSiteBeginCheckout, trackSitePurchase } from '../utils/siteAnalytics';
+import { setPageSeo } from '../utils/seo';
 import '../assets/css/Checkout.css';
 
 const PENDING_ORDER_KEY = 'pendingStripeOrder';
@@ -62,6 +63,15 @@ const Checkout = () => {
     () => (stripePublishableKey ? loadStripe(stripePublishableKey) : null),
     []
   );
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Checkout',
+      description: 'Secure checkout at IBelieveThis.',
+      path: '/checkout',
+      noindex: true,
+    });
+  }, []);
 
   // Always pull latest admin shipping/tax rates when opening checkout
   useEffect(() => {
