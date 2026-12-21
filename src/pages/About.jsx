@@ -6,15 +6,16 @@ import { useState, useEffect } from 'react';
 import SideDrawer from '../components/SideDrawer';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { SITE_NAME, setPageSeo } from '../utils/seo';
+import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const About = () => {
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
-  const { get } = useStoreSettings();
+  const { get, settings } = useStoreSettings();
   const email = get('contact_email', '');
   const phone = get('contact_phone', '');
   const address = get('contact_address', '');
-  const returnDays = get('return_window_days', '7');
+  const returnDays = getReturnConfig(settings).days;
   const reply = get('reply_time', '');
   const serviceArea = get('service_area', 'United States');
   const etsyUrl = get('social_etsy', 'https://www.etsy.com/shop/IBelieveThis');

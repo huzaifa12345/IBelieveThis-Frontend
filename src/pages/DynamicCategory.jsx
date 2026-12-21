@@ -11,6 +11,7 @@ import FaqSection from '../components/FaqSection';
 import { categoryIntro } from '../content/categoryIntros';
 import { faqsForCategory } from '../content/faqs';
 import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, SITE_NAME } from '../utils/seo';
+import { useStoreSettings } from '../hooks/useStoreSettings';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { cardImage, cardSrcSet } from '../utils/cloudinary';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
@@ -20,6 +21,7 @@ const DynamicCategory = () => {
   const { categorySlug } = useParams();
   const navigate = useNavigate();
   const { handleAddToCart } = useCardAddToCart();
+  const { settings } = useStoreSettings();
 
   const [category, setCategory] = useState(null);
   const [notFound, setNotFound] = useState(false);
@@ -37,7 +39,10 @@ const DynamicCategory = () => {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
 
   const intro = useMemo(() => (category ? categoryIntro(category) : ''), [category]);
-  const categoryFaqs = useMemo(() => (category ? faqsForCategory(category) : []), [category]);
+  const categoryFaqs = useMemo(
+    () => (category ? faqsForCategory(category, settings) : []),
+    [category, settings]
+  );
 
   useEffect(() => {
     if (!category) return;

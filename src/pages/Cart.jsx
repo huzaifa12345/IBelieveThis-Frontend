@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { setPageSeo } from '../utils/seo';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { Plus, Minus, Trash2, ShoppingBag, ArrowLeft, CreditCard } from 'lucide-react';
@@ -26,6 +27,15 @@ const Cart = () => {
   } = useCart();
 
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setPageSeo({
+      title: 'Cart',
+      description: 'Your IBelieveThis shopping cart.',
+      path: '/cart',
+      noindex: true,
+    });
+  }, []);
 
   const subtotal = getCartTotal();
   const itemsCount = getCartItemsCount();

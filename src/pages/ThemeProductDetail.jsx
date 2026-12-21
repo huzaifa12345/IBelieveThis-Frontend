@@ -371,8 +371,9 @@ import {
   removeJsonLd,
   absoluteUrl,
   SITE_NAME,
-  buildProductOfferExtras,
 } from '../utils/seo';
+import { buildProductJsonLd, cleanPlainText } from '../utils/productSchema';
+import { getReturnConfig } from '../utils/storePolicy';
 import { faqsForCategory } from '../content/faqs';
 import FaqSection from '../components/FaqSection';
 import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet } from '../utils/cloudinary';
@@ -402,8 +403,8 @@ const ThemeProductDetail = () => {
   const [formRating, setFormRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [relatedProducts, setRelatedProducts] = useState([]);
-  const { get } = useStoreSettings();
-  const returnDays = get('return_window_days', '7');
+  const { settings } = useStoreSettings();
+  const returnDays = getReturnConfig(settings).days;
 
   const themeColor = "#001d3d"; // Navy Blue
 
@@ -506,11 +507,10 @@ const ThemeProductDetail = () => {
       /* analytics optional */
     }
 
-    const description = (product.description || `${product.name} from ${SITE_NAME}. Motorcycle & biker gear for US riders.`)
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 160);
+    const description = cleanPlainText(
+      product.description || `${product.name} from ${SITE_NAME}. Motorcycle & biker gear for US riders.`,
+      160
+    );
 
     const path = productPath(product);
     const image = (product.images && product.images[0]) || product.image_url;
@@ -523,70 +523,18 @@ const ThemeProductDetail = () => {
       type: 'product',
     });
 
-    const stockQty = Number(product.stock_quantity);
-    const inStock = Number.isFinite(stockQty) ? stockQty > 0 : true;
     const categoryName =
       product.category_relation?.name || product.category || 'Motorcycle Gear';
     const catRel = product.category_relation || (product.category ? { name: product.category } : null);
     const catHref = catRel ? categoryPath(catRel) : '/all-products';
-    const skuValue = product.sku || product.barcode || `SKU-${product.id}`;
-    const offerExtras = buildProductOfferExtras(returnDays);
-    const allImages = [
-      ...(Array.isArray(product.images) ? product.images.filter(Boolean) : []),
-      product.image_url,
-    ].filter(Boolean);
-    const uniqueImages = [...new Set(allImages)];
+    const productSchema = buildProductJsonLd({
+      product,
+      settings,
+      reviews,
+      reviewAvg,
+    });
 
-    const productSchema = {
-      '@context': 'https://schema.org/',
-      '@type': 'Product',
-      name: product.name,
-      image: uniqueImages.length ? uniqueImages : [absoluteUrl('/og-image.jpg')],
-      description,
-      sku: skuValue,
-      mpn: skuValue,
-      ...(product.barcode && { gtin13: String(product.barcode) }),
-      category: categoryName,
-      brand: { '@type': 'Brand', name: SITE_NAME },
-      url: absoluteUrl(path),
-      offers: {
-        '@type': 'Offer',
-        url: absoluteUrl(path),
-        priceCurrency: 'USD',
-        price: String(product.discount_price || product.price),
-        itemCondition: 'https://schema.org/NewCondition',
-        availability: inStock
-          ? 'https://schema.org/InStock'
-          : 'https://schema.org/OutOfStock',
-        seller: { '@type': 'Organization', name: SITE_NAME },
-        ...offerExtras,
-      },
-    };
-
-    // Only emit AggregateRating / Review when real DB reviews exist — never fake
-    if (reviews.length > 0 && reviewAvg > 0) {
-      productSchema.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: String(Number(reviewAvg.toFixed(1))),
-        reviewCount: String(reviews.length),
-        bestRating: '5',
-        worstRating: '1',
-      };
-      productSchema.review = reviews.slice(0, 10).map((r) => ({
-        '@type': 'Review',
-        author: { '@type': 'Person', name: r.name || r.user_name || 'Customer' },
-        datePublished: r.created_at ? String(r.created_at).slice(0, 10) : undefined,
-        reviewBody: r.comment || r.review || undefined,
-        reviewRating: {
-          '@type': 'Rating',
-          ratingValue: String(r.rating),
-          bestRating: '5',
-          worstRating: '1',
-        },
-      }));
-    }
-
-    const catFaqs = faqsForCategory(catRel || { name: categoryName });
+    const catFaqs = faqsForCategory(catRel || { name: categoryName }, settings);
     const faqSchema = {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -616,7 +564,7 @@ const ThemeProductDetail = () => {
       removeJsonLd('seo-faq-jsonld');
       removeJsonLd('seo-breadcrumb-jsonld');
     };
-  }, [product, reviews, reviewAvg, returnDays]);
+  }, [product, reviews, reviewAvg, returnDays, settings]);
 
   const productSizes = Array.isArray(product?.sizes) ? product.sizes : [];
   const requiresSize = productSizes.length > 0;
@@ -1156,7 +1104,8 @@ const ThemeProductDetail = () => {
       {product && (
         <FaqSection
           faqs={faqsForCategory(
-            product.category_relation || { name: product.category || 'Motorcycle Gear' }
+            product.category_relation || { name: product.category || 'Motorcycle Gear' },
+            settings
           )}
           title="Product FAQ"
           withSchema={false}

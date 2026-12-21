@@ -1,6 +1,7 @@
-/** Site + category FAQs for AEO. Answers avoid hardcoding shipping/tax/price amounts. */
+/** Site + category FAQs for AEO. Shipping/return answers read storePolicy. */
+import { returnPolicySummary, shippingPolicySummary } from '../utils/storePolicy.js';
 
-export const SITE_FAQS = [
+const BASE_SITE_FAQS = [
   {
     q: 'What is a motorcycle guardian bell?',
     a: 'A motorcycle guardian bell is a small brass or metal bell traditionally hung on a bike for good luck and road spirit. Riders often gift them as a token of protection. Browse our guardian bells collection and hang yours securely from the frame or lower fork area.',
@@ -15,11 +16,11 @@ export const SITE_FAQS = [
   },
   {
     q: 'How does shipping work at IBelieveThis?',
-    a: 'Orders ship from the USA. Processing and delivery windows, carriers, and tracking details are explained on our Shipping Policy page. Rates and any free-shipping thresholds are calculated at checkout based on your cart and destination.',
+    a: 'SHIPPING_ANSWER',
   },
   {
     q: 'What is your return and exchange policy?',
-    a: 'Eligible items may be returned or exchanged within the window shown on our Return & Exchange Policy page. Start a request from the Contact page with your order number. Return shipping rules depend on the reason for the return as described in that policy.',
+    a: 'RETURN_ANSWER',
   },
   {
     q: 'How do I care for leather jackets, boots, and riding gloves?',
@@ -44,11 +45,11 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'When will my order ship?',
-      a: 'Shipping timelines are covered on our Shipping Policy page. Processing starts after payment confirmation, then carriers deliver based on destination. Tracking is emailed when available. Checkout shows the shipping options for your order.',
+      a: 'SHIPPING_ANSWER Tracking is emailed when available. See the Shipping Policy for carrier details.',
     },
     {
       q: 'Can I return an item from this category?',
-      a: 'Returns and exchanges follow the rules on our Return & Exchange Policy page. Contact us within the stated window with your order number. Do not ship items back until you receive return instructions.',
+      a: 'RETURN_ANSWER Start a request from the Contact page with your order number. Do not ship items back until you receive return instructions.',
     },
   ],
   'guardian-bells': [
@@ -124,12 +125,34 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'Do patches ship with other gear?',
-      a: 'Yes. Patches can ship with other items in your order. Combined shipping and delivery timing follow the Shipping Policy and what checkout calculates for your cart and address.',
+      a: 'Yes. Patches can ship with other items in your order. SHIPPING_ANSWER',
     },
   ],
 };
 
-export function faqsForCategory(category) {
+function fillPolicyAnswers(faqs, settings) {
+  const shipping = `${shippingPolicySummary(settings)} Orders ship within the United States. Carrier and tracking details are on the Shipping Policy page.`;
+  const returns = `${returnPolicySummary(settings)} Start a request from the Contact page with your order number.`;
+  return (faqs || []).map((item) => ({
+    ...item,
+    a: String(item.a || '')
+      .replaceAll('SHIPPING_ANSWER', shipping)
+      .replaceAll('RETURN_ANSWER', returns),
+  }));
+}
+
+export function buildSiteFaqs(settings = {}) {
+  return fillPolicyAnswers(BASE_SITE_FAQS, settings);
+}
+
+/** Default FAQs when settings have not loaded yet — uses storePolicy defaults. */
+export const SITE_FAQS = buildSiteFaqs();
+
+export function faqsForCategory(category, settings = {}) {
+  return fillPolicyAnswers(faqsForCategoryBase(category), settings);
+}
+
+function faqsForCategoryBase(category) {
   const slug = String(category?.slug || category?.name || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-');

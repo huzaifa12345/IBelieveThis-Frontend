@@ -22,8 +22,10 @@ export const PUBLIC_INDEXABLE_STATIC_PAGES = [
 
 export const PUBLIC_INDEXABLE_STATIC_PATHS = PUBLIC_INDEXABLE_STATIC_PAGES.map((p) => p.path);
 
-/** App.jsx aliases that Vercel 301s to the canonical Terms URL. */
+/** App.jsx aliases that Vercel 301s to a canonical URL. */
 export const TERMS_ALIAS_PATHS = ['/terms-of-service', '/terms', '/terms-and-condition'];
+export const REFUND_ALIAS_PATHS = ['/refund-policy'];
+export const REDIRECT_ALIAS_PATHS = [...TERMS_ALIAS_PATHS, ...REFUND_ALIAS_PATHS];
 
 /** Valid App.jsx paths that prerender as 200 but stay out of the sitemap. */
 export const PUBLIC_NON_INDEXABLE_PRERENDER_PATHS = [
@@ -33,6 +35,5 @@ export const PUBLIC_NON_INDEXABLE_PRERENDER_PATHS = [
   '/register',
   '/change-password',
   '/admin',
-  '/refund-policy',
   '/404',
 ];

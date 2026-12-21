@@ -1,15 +1,18 @@
 import { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
 import { themeApi } from '../services/themeApi';
+import { getShippingConfig, shippingCostForSubtotal } from '../utils/storePolicy';
 import { trackAddToCart } from '../utils/metaPixel';
 import { gaAddToCart } from '../utils/ga4';
 import { trackSiteAddToCart } from '../utils/siteAnalytics';
 
 const CartContext = createContext();
 
+const POLICY_SHIPPING = getShippingConfig({});
 const DEFAULT_SHIPPING = {
-  standard_cost: 10,
-  free_threshold: 100,
-  label: 'Standard Delivery',
+  standard_cost: POLICY_SHIPPING.standard_cost,
+  free_threshold: POLICY_SHIPPING.free_threshold,
+  label: POLICY_SHIPPING.label,
+  // Tax fallback stays at the previous checkout default when the shipping API fails.
   tax_rate_percent: 8.3,
   tax_rate: 0.083,
 };
@@ -102,22 +105,17 @@ export const CartProvider = ({ children }) => {
     try {
       const data = await themeApi.getShippingSettings();
       if (data?.shipping) {
-        const cost = Number(data.shipping.standard_cost);
-        const threshold = Number(data.shipping.free_threshold);
+        const policy = getShippingConfig({ shipping: data.shipping });
         const taxPercent = Number(data.shipping.tax_rate_percent);
         const taxRate = Number(data.shipping.tax_rate);
-        // Use Number.isFinite — do NOT use `|| fallback` (0 is a valid free-shipping rate)
-        const safeCost = Number.isFinite(cost) && cost >= 0 ? cost : DEFAULT_SHIPPING.standard_cost;
-        const safeThreshold =
-          Number.isFinite(threshold) && threshold >= 0 ? threshold : DEFAULT_SHIPPING.free_threshold;
         const safePercent =
           Number.isFinite(taxPercent) && taxPercent >= 0 && taxPercent <= 100
             ? taxPercent
             : DEFAULT_SHIPPING.tax_rate_percent;
         setShippingConfig({
-          standard_cost: safeCost,
-          free_threshold: safeThreshold,
-          label: data.shipping.label || DEFAULT_SHIPPING.label,
+          standard_cost: policy.standard_cost,
+          free_threshold: policy.free_threshold,
+          label: policy.label,
           tax_rate_percent: safePercent,
           tax_rate: Number.isFinite(taxRate) && taxRate >= 0 ? taxRate : safePercent / 100,
         });
@@ -234,11 +232,7 @@ export const CartProvider = ({ children }) => {
     return state.items.reduce((total, item) => total + item.quantity, 0);
   };
 
-  const getShippingCost = (subtotal) => {
-    if (!subtotal || Number.isNaN(Number(subtotal))) return 0;
-    if (Number(subtotal) >= shippingConfig.free_threshold) return 0;
-    return shippingConfig.standard_cost;
-  };
+  const getShippingCost = (subtotal) => shippingCostForSubtotal(subtotal, { shipping: shippingConfig });
 
   const value = {
     ...state,

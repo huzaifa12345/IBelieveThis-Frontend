@@ -8,13 +8,14 @@ import ThemeFooter from '../components/ThemeFooter';
 import SideDrawer from '../components/SideDrawer';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { setPageSeo, SITE_NAME, SITE_URL } from '../utils/seo';
+import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
 const Contact = () => {
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
-  const { get } = useStoreSettings();
+  const { get, settings } = useStoreSettings();
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -28,7 +29,7 @@ const Contact = () => {
   const address = get('contact_address', '');
   const hours = get('business_hours', 'Mon–Fri, 9am–5pm US Eastern');
   const reply = get('reply_time', 'We typically reply within 1–2 business days.');
-  const returnDays = get('return_window_days', '7');
+  const returnDays = getReturnConfig(settings).days;
   const serviceArea = get('service_area', 'United States');
   const etsyUrl = get('social_etsy', 'https://www.etsy.com/shop/IBelieveThis');
   const etsyHistory = get('etsy_selling_history', '');
