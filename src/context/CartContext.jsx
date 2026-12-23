@@ -19,6 +19,29 @@ const DEFAULT_SHIPPING = {
 
 const cartLineKey = (item) => `${item.id}::${item.selected_size || item.selectedSize || ''}`;
 
+const EMPTY_CART_STATE = {
+  items: [],
+  isOpen: false,
+  shippingMethod: 'standard',
+};
+
+function readStoredCartState() {
+  if (typeof window === 'undefined') return EMPTY_CART_STATE;
+  try {
+    const raw = window.localStorage.getItem('cart');
+    if (!raw) return EMPTY_CART_STATE;
+    const parsed = JSON.parse(raw);
+    return {
+      items: Array.isArray(parsed?.items) ? parsed.items : [],
+      isOpen: false,
+      shippingMethod: parsed?.shippingMethod || 'standard',
+    };
+  } catch (error) {
+    console.error('Error loading cart from localStorage:', error);
+    return EMPTY_CART_STATE;
+  }
+}
+
 const cartReducer = (state, action) => {
   switch (action.type) {
     case 'ADD_TO_CART': {
@@ -94,11 +117,7 @@ const cartReducer = (state, action) => {
 };
 
 export const CartProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(cartReducer, {
-    items: [],
-    isOpen: false,
-    shippingMethod: 'standard'
-  });
+  const [state, dispatch] = useReducer(cartReducer, EMPTY_CART_STATE, readStoredCartState);
   const [shippingConfig, setShippingConfig] = useState(DEFAULT_SHIPPING);
 
   const refreshShippingSettings = useCallback(async () => {
@@ -130,25 +149,7 @@ export const CartProvider = ({ children }) => {
     refreshShippingSettings();
   }, [refreshShippingSettings]);
 
-  // Load cart from localStorage on mount
-  useEffect(() => {
-    const savedCart = localStorage.getItem('cart');
-    if (savedCart) {
-      try {
-        const parsedCart = JSON.parse(savedCart);
-        if (parsedCart?.items) {
-          dispatch({ type: 'SET_CART_ITEMS', payload: parsedCart.items });
-        }
-        if (parsedCart?.shippingMethod) {
-          dispatch({ type: 'SET_SHIPPING_METHOD', payload: parsedCart.shippingMethod });
-        }
-      } catch (error) {
-        console.error('Error loading cart from localStorage:', error);
-      }
-    }
-  }, []);
-
-  // Save cart to localStorage whenever it changes
+  // Initial state already comes from localStorage, so the first persist cannot wipe a saved cart.
   useEffect(() => {
     localStorage.setItem('cart', JSON.stringify({
       items: state.items,
