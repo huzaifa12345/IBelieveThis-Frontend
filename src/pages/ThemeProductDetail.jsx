@@ -350,6 +350,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { readInitialProduct } from '../utils/initialData';
 import { motion } from 'framer-motion';
 import { FaStar, FaTruck, FaShoppingCart, FaShieldAlt, FaInfoCircle, FaCheckCircle, FaUndo, FaLock, FaSearch, FaArrowRight } from 'react-icons/fa';
 import { ShoppingCart, Star, Truck, Shield } from 'lucide-react';
@@ -382,7 +383,15 @@ import {
 import { buildMetaDescription, productImageAlt } from '../utils/textSeo';
 import { faqsForCategory } from '../content/faqs';
 import FaqSection from '../components/FaqSection';
-import { galleryImage, cloudinarySrcSet, cardImage, cardSrcSet, ogShareImage } from '../utils/cloudinary';
+import {
+  galleryImage,
+  gallerySrcSet,
+  cardImage,
+  cardSrcSet,
+  ogShareImage,
+  PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_SRC_WIDTH,
+} from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import { trackViewContent } from '../utils/metaPixel';
@@ -396,8 +405,8 @@ const ThemeProductDetail = () => {
   const [searchParams] = useSearchParams();
   const { addToCart } = useCart();
   const { handleAddToCart: handleCardAddToCart } = useCardAddToCart();
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [product, setProduct] = useState(() => readInitialProduct(slug));
+  const [loading, setLoading] = useState(() => !readInitialProduct(slug));
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
@@ -427,8 +436,19 @@ const ThemeProductDetail = () => {
       : 0;
 
   useEffect(() => {
-    fetchProduct();
+    const seeded = readInitialProduct(slug);
+    if (seeded) {
+      setProduct(seeded);
+      setLoading(false);
+      setSelectedImage(0);
+    } else {
+      setProduct(null);
+      setLoading(true);
+    }
+    fetchProduct({ background: Boolean(seeded) });
     fetchSizes();
+    // slug change must re-seed or refetch; fetchProduct closes over the latest slug
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
   useEffect(() => {
@@ -476,14 +496,36 @@ const ThemeProductDetail = () => {
     }
   };
 
-  // Reviews are loaded after product is fetched (so we have the numeric product id)
+  useEffect(() => {
+    let cancelled = false;
+    const loadReviews = async () => {
+      if (!product?.id) {
+        setReviews([]);
+        setReviewsLoading(false);
+        return;
+      }
+      setReviewsLoading(true);
+      try {
+        const reviewsData = await themeApi.getProductReviews(product.id);
+        if (!cancelled) setReviews(reviewsData?.reviews || []);
+      } catch {
+        if (!cancelled) setReviews([]);
+      } finally {
+        if (!cancelled) setReviewsLoading(false);
+      }
+    };
+    loadReviews();
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id]);
 
-  const fetchProduct = async () => {
+  const fetchProduct = async ({ background = false } = {}) => {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const productData = await themeApi.getProductById(slug);
       if (!productData || productData.error) {
-        navigate('/404', { replace: true });
+        if (!background) navigate('/404', { replace: true });
         return;
       }
       setProduct(productData);
@@ -493,27 +535,13 @@ const ThemeProductDetail = () => {
       if (canonicalSlug && slug !== canonicalSlug) {
         navigate(`${productPath(productData)}${window.location.search || ''}`, { replace: true });
       }
-
-      if (productData?.images && productData.images.length > 0) {
-        setSelectedImage(0);
-      }
-
-      try {
-        if (productData && productData.id) {
-          setReviewsLoading(true);
-          const reviewsData = await themeApi.getProductReviews(productData.id);
-          setReviews(reviewsData?.reviews || []);
-        }
-      } catch (err) {
-        setReviews([]);
-      } finally {
-        setReviewsLoading(false);
-      }
     } catch (error) {
-      toast.error('Failed to load product');
-      navigate('/404', { replace: true });
+      if (!background) {
+        toast.error('Failed to load product');
+        navigate('/404', { replace: true });
+      }
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   };
 
@@ -710,9 +738,9 @@ const ThemeProductDetail = () => {
             <div className="image-main-card">
               <div className="main-view-img">
                 <img
-                  src={galleryImage(product.images?.[selectedImage] || product.image_url, 1000) || '/placeholder.png'}
-                  srcSet={cloudinarySrcSet(product.images?.[selectedImage] || product.image_url, [600, 1000, 1400])}
-                  sizes="(max-width: 992px) 100vw, 50vw"
+                  src={galleryImage(product.images?.[selectedImage] || product.image_url, PRODUCT_GALLERY_SRC_WIDTH) || '/placeholder.png'}
+                  srcSet={gallerySrcSet(product.images?.[selectedImage] || product.image_url)}
+                  sizes={PRODUCT_GALLERY_SIZES}
                   width={1000}
                   height={1000}
                   alt={productImageAlt(product.name, 0)}

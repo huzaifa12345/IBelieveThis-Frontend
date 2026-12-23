@@ -51,6 +51,36 @@ export function galleryImage(url, width = 800) {
   return cloudinaryUrl(url, { width, crop: 'limit' });
 }
 
+/** Must match ThemeProductDetail main gallery <img> srcset/sizes exactly. */
+export const PRODUCT_GALLERY_WIDTHS = [600, 1000, 1400];
+export const PRODUCT_GALLERY_SIZES = '(max-width: 992px) 100vw, 50vw';
+export const PRODUCT_GALLERY_SRC_WIDTH = 1000;
+
+export function gallerySrcSet(url) {
+  return cloudinarySrcSet(url, PRODUCT_GALLERY_WIDTHS);
+}
+
+export function galleryPreloadAttrs(url) {
+  if (!url) return null;
+  return {
+    href: galleryImage(url, PRODUCT_GALLERY_SRC_WIDTH),
+    imagesrcset: gallerySrcSet(url),
+    imagesizes: PRODUCT_GALLERY_SIZES,
+  };
+}
+
+/** Must match category/all-products card <img> srcset/sizes exactly. */
+export const PRODUCT_CARD_SIZES = '(max-width: 768px) 45vw, 22vw';
+
+export function cardPreloadAttrs(url) {
+  if (!url) return null;
+  return {
+    href: cardImage(url),
+    imagesrcset: cardSrcSet(url),
+    imagesizes: PRODUCT_CARD_SIZES,
+  };
+}
+
 /**
  * srcSet for responsive images
  * @param {string} url
