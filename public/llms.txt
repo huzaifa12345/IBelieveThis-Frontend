@@ -1,13 +1,14 @@
 # IBelieveThis
 
-> US motorcycle & biker gear shop — guardian bells, boots, jackets, gloves, hats, and patches. Ships from the USA. Secure checkout by Stripe.
+> IBelieveThis is a US-based online store for motorcycle gear and guardian bells. Ships from the USA.
 
 Site: https://www.ibelievethis.us
 Etsy: https://www.etsy.com/shop/IBelieveThis
+Full facts: https://www.ibelievethis.us/llms-full.txt
 
 ## Brand summary
 
-IBelieveThis is an online motorcycle lifestyle store for riders in the United States. We sell motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats, and patches. Product pages include descriptions, photos, pricing, availability, and sizes when applicable. Shipping is free on every US order. Returns follow the store Return & Exchange Policy (window and return-shipping rules come from live store settings — see /return-policy).
+IBelieveThis is a US-based online store for motorcycle gear and guardian bells. We sell motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats, and patches. Product pages include descriptions, photos, pricing, availability, and sizes when applicable. Shipping and return details come from live store settings — see /shipping-policy and /return-policy. The full compiled facts file is /llms-full.txt.
 
 ## Shop categories
 
@@ -26,6 +27,7 @@ IBelieveThis is an online motorcycle lifestyle store for riders in the United St
 - Return & Exchange Policy: https://www.ibelievethis.us/return-policy
 - Privacy Policy: https://www.ibelievethis.us/privacy-policy
 - Terms and Conditions: https://www.ibelievethis.us/terms-and-conditions
+- llms-full.txt: https://www.ibelievethis.us/llms-full.txt
 
 ## Guides
 

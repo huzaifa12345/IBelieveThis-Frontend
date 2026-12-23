@@ -60,6 +60,28 @@ export function buildProductOfferExtras(settings = {}) {
     };
   }
 
+  const deliveryTime = {
+    '@type': 'ShippingDeliveryTime',
+    handlingTime: {
+      '@type': 'QuantitativeValue',
+      minValue: shipping.handlingDays.min,
+      maxValue: shipping.handlingDays.max,
+      unitCode: 'DAY',
+    },
+  };
+  if (
+    shipping.transitDays &&
+    Number.isFinite(shipping.transitDays.min) &&
+    Number.isFinite(shipping.transitDays.max)
+  ) {
+    deliveryTime.transitTime = {
+      '@type': 'QuantitativeValue',
+      minValue: shipping.transitDays.min,
+      maxValue: shipping.transitDays.max,
+      unitCode: 'DAY',
+    };
+  }
+
   return {
     priceValidUntil: priceValidUntil(1),
     shippingDetails: {
@@ -73,21 +95,7 @@ export function buildProductOfferExtras(settings = {}) {
         '@type': 'DefinedRegion',
         addressCountry: 'US',
       },
-      deliveryTime: {
-        '@type': 'ShippingDeliveryTime',
-        handlingTime: {
-          '@type': 'QuantitativeValue',
-          minValue: shipping.handlingDays.min,
-          maxValue: shipping.handlingDays.max,
-          unitCode: 'DAY',
-        },
-        transitTime: {
-          '@type': 'QuantitativeValue',
-          minValue: shipping.transitDays.min,
-          maxValue: shipping.transitDays.max,
-          unitCode: 'DAY',
-        },
-      },
+      deliveryTime,
     },
     hasMerchantReturnPolicy: returnPolicy,
   };
@@ -126,8 +134,8 @@ export function buildProductJsonLd({
     5000
   );
   const brandName = String(product.brand || '').trim() || siteName;
-  const sku = product.sku || `SKU-${product.id}`;
   const mpn = String(product.mpn || '').trim();
+  const gtin = gtinProperty(product.barcode);
 
   const schema = {
     '@context': 'https://schema.org/',
@@ -135,9 +143,8 @@ export function buildProductJsonLd({
     name: product.name,
     image: productImages(product, siteUrl),
     description,
-    sku,
     ...(mpn ? { mpn } : {}),
-    ...(gtinProperty(product.barcode) || {}),
+    ...(gtin || {}),
     category: categoryName,
     brand: { '@type': 'Brand', name: brandName },
     url,

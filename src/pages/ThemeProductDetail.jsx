@@ -415,7 +415,6 @@ const ThemeProductDetail = () => {
   const shipSummary = shippingPolicySummary(settings);
   const returnSummary = returnPolicySummary(settings);
   const brandLabel = String(product?.brand || '').trim() || SITE_NAME;
-  const skuLabel = String(product?.sku || '').trim();
   const trustShipLabel =
     shippingCfg.alwaysFree || shippingCfg.schemaRate === 0 ? 'Free US Shipping' : 'US Shipping';
 
@@ -816,12 +815,7 @@ const ThemeProductDetail = () => {
                         {isAvailable ? 'In Stock — Ready to Ship' : 'Out of Stock'}
                       </td>
                     </tr>
-                    {skuLabel ? (
-                      <tr>
-                        <th scope="row" className="spec-label">SKU</th>
-                        <td className="spec-value">{skuLabel}</td>
-                      </tr>
-                    ) : null}
+                    {/* SKU/barcode stay private — not shown on the public product page */}
                   </tbody>
                 </table>
               </section>

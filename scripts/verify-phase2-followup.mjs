@@ -58,7 +58,7 @@ console.log('valid GTINs emitted from catalog barcodes:', gtins.length);
 
 // FAQ return text uses settings-driven summary
 const faqHtml = fs.readFileSync(path.join(dist, 'faq/index.html'), 'utf8');
-const returnSummary = returnPolicySummary({ return_window_days: '10' });
+const returnSummary = returnPolicySummary({ return_window_days: '7' });
 const shipSummary = shippingPolicySummary({ shipping_standard_cost: '0' });
 console.log('FAQ has return summary:', faqHtml.includes('defective, damaged, or wrong item'));
 console.log('FAQ has shipping summary:', faqHtml.includes(shipSummary) || faqHtml.includes('free on every US'));

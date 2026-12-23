@@ -55,7 +55,7 @@ export function returnPolicyHtml(settings, site) {
 <h2>How to Start a Return or Exchange</h2>
 <ol>
 <li>Contact us within ${days} days of delivery with your order number and reason for return or exchange via our ${contactLink}.</li>
-<li>Wait for approval and return instructions. Do not ship items back without confirmation.</li>
+<li>Contact us first. Wait for approval and return instructions. We provide the return address after approval. Do not ship items back without confirmation.</li>
 <li>Pack the item securely in its original packaging and ship it as directed.</li>
 <li>Once we receive and inspect the item, we process your refund or ship the exchange.</li>
 </ol>
@@ -79,7 +79,7 @@ export function shippingPolicyHtml(settings, site) {
   const { support, contactLink } = contactBits(settings, site);
   const main = body
     ? `<pre class="policy-pre">${esc(body)}</pre>`
-    : `<p>${esc(summary)} Orders ship from the USA. Processing windows, carriers, and tracking are described here when published in store settings. Rates appear at checkout.</p>`;
+    : `<p>${esc(summary)} Ships from the USA. Rates appear at checkout.</p>`;
   return `<h1>Shipping Policy</h1>
 ${main}
 <p>${esc(summary)}</p>
@@ -118,8 +118,9 @@ export function aboutPageHtml(settings, site) {
   const reply = String(settings.reply_time || '').trim();
   const email = String(settings.contact_email || '').trim();
   return `<h1>About IBelieveThis</h1>
-<p>IBelieveThis is a motorcycle lifestyle shop built for riders who want gear that looks sharp on the road and holds up for the long haul. From leather jackets and riding gloves to biker boots and everyday rider essentials, we curate pieces that blend classic biker style with real-world durability.</p>
-<p>IBelieveThis is a US-based online store for motorcycle gear and guardian bells. You can also find us on <a href="${esc(etsy)}">Etsy</a>.${etsyHistory ? ` ${esc(etsyHistory)}` : ''}</p>
+<p>IBelieveThis is a US-based online store for motorcycle gear and guardian bells.</p>
+<p>IBelieveThis is a motorcycle lifestyle shop built for riders who want gear that looks sharp on the road and holds up for the long haul. From jackets and riding gloves to biker boots and everyday rider essentials, we curate pieces that blend classic biker style with real-world durability. Ships from the USA.</p>
+<p>You can also find us on <a href="${esc(etsy)}">Etsy</a>.${etsyHistory ? ` ${esc(etsyHistory)}` : ''}</p>
 <h2>Trust &amp; service</h2>
 <ul>
 <li><strong>Service area:</strong> ${esc(serviceArea)}</li>

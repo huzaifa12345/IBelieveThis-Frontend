@@ -23,6 +23,8 @@ import { heroImage, heroPreloadAttrs, ogShareImage } from '../src/utils/cloudina
 import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
 import { buildMetaDescription, formatPageTitle, productImageAlt, truncateAtWordBoundary } from '../src/utils/textSeo.js';
 import { getReturnConfig, returnPolicySummary, shippingPolicySummary } from '../src/utils/storePolicy.js';
+import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
+import { buildLlmsFullTxt, buildLlmsTxt } from '../src/content/llms.js';
 import {
   PUBLIC_INDEXABLE_STATIC_PATHS,
   PUBLIC_NON_INDEXABLE_PRERENDER_PATHS,
@@ -287,23 +289,10 @@ function faqHtml(faqs) {
 }
 
 function orgSchema() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'IBelieveThis',
-    url: SITE,
-    logo: `${SITE}/IBelieveThis.png`,
-    description: 'US motorcycle biker gear — guardian bells, boots, jackets, gloves, hats and patches.',
-    sameAs: [ETSY],
-    contactPoint: {
-      '@type': 'ContactPoint',
-      contactType: 'customer support',
-      url: `${SITE}/contact`,
-      areaServed: 'US',
-      availableLanguage: 'English',
-    },
-  };
+  return buildOrganizationSchema(settingsForOrg);
 }
+
+let settingsForOrg = {};
 
 async function main() {
   if (!fs.existsSync(distDir)) {
@@ -347,6 +336,7 @@ async function main() {
       products = prods;
       categories = !Array.isArray(cats) ? cats?.categories || [] : cats;
       settings = flattenSettings(settingsRes, shippingRes);
+      settingsForOrg = settings;
       console.log(`Products: ${products.length}, Categories: ${categories.length}`);
 
       const heroRows = settingsRes?.data?.hero || settingsRes?.hero || [];
@@ -734,52 +724,13 @@ ${featuredHtml}`
     )
   );
 
-  // Always write llms.txt (enrich with categories when known)
   {
-    const catLines = (categories || [])
-      .map((c) => `- ${c.name}: ${SITE}/category/${categorySlug(c)}`)
-      .join('\n');
-    const llms = `# IBelieveThis
-
-> US motorcycle & biker gear shop — guardian bells, boots, jackets, gloves, hats, and patches. Ships from the USA. Secure checkout by Stripe.
-
-Site: ${SITE}
-Etsy: ${ETSY}
-
-## Brand summary
-
-IBelieveThis is an online motorcycle lifestyle store for riders in the United States. We sell motorcycle guardian bells, biker boots, jackets, riding gloves, cowboy hats, and patches. Product pages include descriptions, photos, pricing, availability, and sizes when applicable. ${shippingPolicySummary(settings)} ${returnPolicySummary(settings)}
-
-## Shop categories
-
-- All products: ${SITE}/all-products
-${catLines || `- Browse categories from the home page: ${SITE}/`}
-
-## Key pages
-
-- Home: ${SITE}/
-- About: ${SITE}/about
-- Contact: ${SITE}/contact
-- FAQ: ${SITE}/faq
-- Size Guide: ${SITE}/size-guide
-- Guides: ${SITE}/guides
-- Shipping Policy: ${SITE}/shipping-policy
-- Return & Exchange Policy: ${SITE}/return-policy
-- Privacy Policy: ${SITE}/privacy-policy
-- Terms and Conditions: ${SITE}/terms-and-conditions
-
-## Guides
-
-- What Is a Motorcycle Guardian Bell?: ${SITE}/guides/what-is-a-motorcycle-guardian-bell
-- How to Hang a Guardian Bell: ${SITE}/guides/how-to-hang-a-guardian-bell
-- How to Choose Biker Boots: ${SITE}/guides/how-to-choose-biker-boots
-
-## Optional
-
-- Sitemap: ${SITE}/sitemap.xml
-`;
+    const llms = buildLlmsTxt({ site: SITE, settings, categories });
+    const llmsFull = buildLlmsFullTxt({ site: SITE, settings, categories });
     fs.writeFileSync(path.join(distDir, 'llms.txt'), llms, 'utf8');
+    fs.writeFileSync(path.join(distDir, 'llms-full.txt'), llmsFull, 'utf8');
     console.log('  ✓ /llms.txt');
+    console.log('  ✓ /llms-full.txt');
   }
 
   if (!products.length || !categories.length) {
@@ -931,7 +882,6 @@ ${faqHtml(faqs)}
 <p class="price"><strong>$${escapeHtml(price)} USD</strong> · ${
           inStock ? 'In stock' : 'Out of stock'
         }</p>
-${p.sku ? `<p>SKU: ${escapeHtml(p.sku)}</p>` : ''}
 <p class="buybox-summary">${escapeHtml(shippingPolicySummary(settings))} ${escapeHtml(returnPolicySummary(settings))} <a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Return &amp; Exchange Policy</a></p>
 <div class="description"><p>${escapeHtml(fullDesc).replace(/\n/g, '</p><p>')}</p></div>
 ${sizesHtml}
