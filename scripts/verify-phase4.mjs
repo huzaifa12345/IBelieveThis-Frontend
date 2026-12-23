@@ -47,6 +47,24 @@ assert(org.description.includes('US-based online store'), 'org description');
 assert(org.alternateName === 'ibelievethis.us', 'alternateName');
 assert(org.contactPoint?.email === 'owner@example.com', 'email from settings');
 assert(!org.address, 'no PostalAddress without structured fields');
+assert(
+  !buildOrganizationSchema({ contact_address: '123 Example St, City, ST 00000' }).address,
+  'must not parse contact_address into PostalAddress'
+);
+assert(
+  !buildOrganizationSchema({ address_city: 'Austin', address_country: 'US' }).address,
+  'PostalAddress requires city, region, and country'
+);
+const orgAddr = buildOrganizationSchema({
+  address_city: 'Austin',
+  address_region: 'TX',
+  address_country: 'US',
+  address_street: '100 Congress Ave',
+  address_postal_code: '78701',
+});
+assert(orgAddr.address?.['@type'] === 'PostalAddress', 'PostalAddress when city/region/country set');
+assert(orgAddr.address.addressLocality === 'Austin', 'city from address_city');
+assert(orgAddr.address.streetAddress === '100 Congress Ave', 'street optional when provided');
 
 const productDir = path.join(dist, 'product');
 const productPages = fs.readdirSync(productDir);

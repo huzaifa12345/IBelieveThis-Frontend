@@ -37,12 +37,13 @@ export function buildOrganizationSchema(settings = {}) {
 
   const email = get('contact_email');
   const phone = get('contact_phone');
-  const street = get('contact_street') || get('address_street');
-  const city = get('contact_city') || get('address_city');
-  const region = get('contact_region') || get('address_region');
-  const postal = get('contact_postal_code') || get('address_postal_code');
-  const country = get('contact_country') || get('address_country');
-  const hasStructuredAddress = Boolean(street && city && country);
+  // Structured keys only — never parse contact_address free text.
+  const street = get('address_street');
+  const city = get('address_city');
+  const region = get('address_region');
+  const postal = get('address_postal_code');
+  const country = get('address_country');
+  const hasStructuredAddress = Boolean(city && region && country);
 
   const org = {
     '@context': 'https://schema.org',
@@ -72,10 +73,10 @@ export function buildOrganizationSchema(settings = {}) {
   if (hasStructuredAddress) {
     org.address = {
       '@type': 'PostalAddress',
-      streetAddress: street,
       addressLocality: city,
+      addressRegion: region,
       addressCountry: country,
-      ...(region ? { addressRegion: region } : {}),
+      ...(street ? { streetAddress: street } : {}),
       ...(postal ? { postalCode: postal } : {}),
     };
   }
