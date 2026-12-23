@@ -1,3 +1,7 @@
+/**
+ * Size guide content. Only include numeric `table` rows when measurements are verified.
+ * Do not invent inch/cm charts — product pages list available sizes when applicable.
+ */
 export const SIZE_GUIDE = {
   title: 'Size Guide',
   description:
@@ -6,6 +10,7 @@ export const SIZE_GUIDE = {
     {
       h2: 'Boots',
       body: `Measure your usual US shoe size while wearing the socks you ride in. Boots should feel secure at the heel and midfoot without pinching toes. If you are between sizes, check the product page notes or Contact us before ordering. Select your size on the product page when options are shown.`,
+      // table: null — no verified boot measurement chart in catalog data
     },
     {
       h2: 'Jackets',

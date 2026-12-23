@@ -47,6 +47,7 @@ const ReturnPolicy = () => {
           <p className="info-lead">
             At {SITE_NAME}, we want you to love your gear. If something is not right, we offer a{' '}
             <strong>{days}-day money-back guarantee</strong> and exchange options on eligible orders.
+            Contact us first; we provide the return address after approval.
           </p>
 
           <div className="row g-4 mt-1">
@@ -104,7 +105,8 @@ const ReturnPolicy = () => {
                 .
               </li>
               <li>
-                Wait for approval and return instructions. Do not ship items back without confirmation.
+                Wait for approval and return instructions. We provide the return address after
+                approval. Do not ship items back without confirmation.
               </li>
               <li>Pack the item securely in its original packaging and ship it as directed.</li>
               <li>

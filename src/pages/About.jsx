@@ -5,7 +5,7 @@ import ThemeFooter from '../components/ThemeFooter';
 import { useState, useEffect } from 'react';
 import SideDrawer from '../components/SideDrawer';
 import { useStoreSettings } from '../hooks/useStoreSettings';
-import { SITE_NAME, setPageSeo } from '../utils/seo';
+import { SITE_NAME, setPageSeo, injectJsonLd, removeJsonLd, buildOrganizationSchema, ORG_DISAMBIGUATION } from '../utils/seo';
 import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
@@ -24,10 +24,12 @@ const About = () => {
   useEffect(() => {
     setPageSeo({
       title: 'About',
-      description: `${SITE_NAME} — US biker gear shop for motorcycle guardian bells, boots, jackets, gloves, hats and patches.`,
+      description: ORG_DISAMBIGUATION,
       path: '/about',
     });
-  }, []);
+    injectJsonLd('seo-org-jsonld', buildOrganizationSchema(settings));
+    return () => removeJsonLd('seo-org-jsonld');
+  }, [settings]);
 
   return (
     <div className="info-page-wrapper">
@@ -48,11 +50,12 @@ const About = () => {
             <h1 className="info-title">
               About <span>{SITE_NAME}</span>
             </h1>
-            <p className="info-lead">
+            <p className="info-lead">{ORG_DISAMBIGUATION}</p>
+            <p className="info-body">
               {SITE_NAME} is a motorcycle lifestyle shop built for riders who want gear that looks sharp
-              on the road and holds up for the long haul. From leather jackets and riding gloves to
+              on the road and holds up for the long haul. From jackets and riding gloves to
               biker boots and everyday rider essentials, we curate pieces that blend classic biker
-              style with real-world durability.
+              style with real-world durability. Ships from the USA.
             </p>
             <p className="info-body">
               You can also find us on{' '}

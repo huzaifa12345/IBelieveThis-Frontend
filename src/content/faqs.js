@@ -4,15 +4,27 @@ import { returnPolicySummary, shippingPolicySummary } from '../utils/storePolicy
 const BASE_SITE_FAQS = [
   {
     q: 'What is a motorcycle guardian bell?',
-    a: 'A motorcycle guardian bell is a small brass or metal bell traditionally hung on a bike for good luck and road spirit. Riders often gift them as a token of protection. Browse our guardian bells collection and hang yours securely from the frame or lower fork area.',
+    a: 'A motorcycle guardian bell is a small metal bell riders hang on a motorcycle as a traditional good-luck charm. Browse Motorcycle Bells at IBelieveThis and see our guides for tradition and hanging tips.',
   },
   {
-    q: 'Where should I hang a guardian bell?',
-    a: 'Most riders hang a guardian bell low on the frame or near the front axle so it can ring freely. Keep it clear of moving parts and hot exhaust. For step-by-step tips, see our guide on how to hang a guardian bell, then pick a bell that fits your bike style.',
+    q: 'Which bikes or ride styles are guardian bells for?',
+    a: 'Guardian bells suit cruiser, chopper, and everyday street riders who want a traditional motorcycle charm. Match the design to your bike style in our Motorcycle Bells category — we do not claim fitment for a specific make or model unless a product page says so.',
+  },
+  {
+    q: 'Where should I hang a guardian bell, and how do I care for it?',
+    a: 'Hang a guardian bell low on the frame or near the front end so it can ring freely, clear of wheels, chains, and hot exhaust. Wipe it dry after wet rides and check the mount after the first ride. See our How to Hang a Guardian Bell guide for placement tips.',
+  },
+  {
+    q: 'What are good gift ideas for bikers?',
+    a: 'Popular rider gifts on IBelieveThis include Motorcycle Bells, Biker Boots, Motorcycle Jackets, Riding Gloves, Cowboy Hats, and Patches. Open the category that matches the rider, then check the product page for sizes when listed.',
   },
   {
     q: 'How do I choose the right size for boots, jackets, or gloves?',
-    a: 'Use our Size Guide for boots, jackets, gloves, and hats, then compare the listed sizes on each product page. If you are between sizes, read the product description notes and contact us before ordering so we can help you pick a confident fit.',
+    a: 'Use the Size Guide for boots, jackets, gloves, and hats, then compare the sizes listed on each product page. If you are between sizes, read the product notes and Contact us before ordering.',
+  },
+  {
+    q: 'How do I apply a motorcycle patch?',
+    a: 'Our catalog patch is an embroidered vest/jacket-style patch. Follow the method stated on the product page (for example sew-on when listed). We do not invent iron-on or adhesive steps unless the product description says so. Contact us if you need help choosing placement.',
   },
   {
     q: 'How does shipping work at IBelieveThis?',
@@ -24,11 +36,11 @@ const BASE_SITE_FAQS = [
   },
   {
     q: 'How do I care for leather jackets, boots, and riding gloves?',
-    a: 'Wipe gear after rides, keep leather conditioned as recommended for the material, and store items dry and away from direct heat. Check each product description for material-specific notes. Questions about care? Reach us through the Contact page.',
+    a: 'Wipe gear after rides, keep leather conditioned when the product materials call for it, and store items dry and away from direct heat. Check each product description for material-specific notes. Questions about care? Reach us through the Contact page.',
   },
   {
     q: 'How can I contact IBelieveThis?',
-    a: 'Use the Contact page to send a message with your name, email, optional order number, and question. You can also email the support address listed there. We typically reply within the response time shown on Contact during business hours.',
+    a: 'Use the Contact page to send a message with your name, email, optional order number, and question. You can also email the support address listed there when one is shown in store settings.',
   },
 ];
 
@@ -55,11 +67,15 @@ export const CATEGORY_FAQS = {
   'guardian-bells': [
     {
       q: 'What is a guardian bell used for?',
-      a: 'Riders hang guardian bells on motorcycles as a traditional good-luck charm meant to ward off road mischief. Choose a design that matches your bike, then hang it where it can ring freely. See our guardian bell guides for more background.',
+      a: 'Riders hang guardian bells on motorcycles as a traditional good-luck charm. Choose a design in Motorcycle Bells, then hang it where it can ring freely. See our guardian bell guides for more background.',
+    },
+    {
+      q: 'Which bikes or ride styles suit these bells?',
+      a: 'These bells are sold as motorcycle lifestyle accessories for cruiser, chopper, and street riders. Product pages describe the design; they do not list vehicle-specific fitment unless stated on the page.',
     },
     {
       q: 'How do I hang a guardian bell on my motorcycle?',
-      a: 'Mount the bell low on the frame or near the front end with a secure cable or bolt so it cannot snag. Keep clear of wheels, chains, and heat. Our How to Hang a Guardian Bell guide walks through placement tips step by step.',
+      a: 'Mount the bell low on the frame or near the front end with a secure cable or bolt so it cannot snag. Keep clear of wheels, chains, and heat. Our How to Hang a Guardian Bell guide walks through placement tips.',
     },
     {
       q: 'Do guardian bells make noise while riding?',
@@ -67,7 +83,7 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'Can I gift a guardian bell?',
-      a: 'Guardian bells are popular rider gifts. Order from this category, then follow the Shipping Policy for delivery timing. Include a note at checkout if available, or Contact us if you need help with a gift order.',
+      a: 'Guardian bells are popular rider gifts. Order from Motorcycle Bells, then follow the Shipping Policy for how US shipping works. Contact us if you need help with a gift order.',
     },
   ],
   boots: [
@@ -77,11 +93,11 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'Are these boots for riding or everyday wear?',
-      a: 'Many biker boots work for riding and street wear. Check each product description for shaft height, materials, and intended use. Pair with our jackets and gloves for a complete kit, and review Shipping Policy for delivery details.',
+      a: 'Many biker boots work for riding and street wear. Check each product description for shaft height, materials, and intended use. Pair with our jackets and gloves for a complete kit.',
     },
     {
       q: 'How do I break in new biker boots?',
-      a: 'Wear them for short walks first, keep leather conditioned if applicable, and avoid soaking them. Follow any care notes on the product page. Questions about fit after delivery? See the Return & Exchange Policy or Contact us.',
+      a: 'Wear them for short walks first, keep leather conditioned if the product materials call for it, and avoid soaking them. Follow any care notes on the product page. Questions about fit after delivery? See the Return & Exchange Policy or Contact us.',
     },
   ],
   jackets: [
@@ -91,11 +107,11 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'What materials are your jackets made from?',
-      a: 'Materials vary by style — many are leather or rider-ready outerwear. Each product page lists materials and features. Read the description carefully, then check Shipping and Returns policies before you checkout.',
+      a: 'Materials vary by style. Each product page lists materials and features in the description — read those details rather than assuming leather or textile across the category.',
     },
     {
       q: 'Can jackets be returned if the fit is wrong?',
-      a: 'Yes, if the item meets the conditions on our Return & Exchange Policy page. Contact us within the stated window with your order number and do not return the jacket until you receive instructions.',
+      a: 'RETURN_ANSWER Contact us within the return window with your order number and do not return the jacket until you receive instructions.',
     },
   ],
   gloves: [
@@ -105,7 +121,7 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'Are these gloves for cold weather or summer?',
-      a: 'It depends on the model. Product titles and descriptions note insulation, materials, and intended season. Pick the pair that matches your climate, then review Shipping Policy for delivery timing.',
+      a: 'It depends on the model. Product titles and descriptions note insulation, materials, and intended season when that information is provided. Pick the pair that matches your climate.',
     },
   ],
   hats: [
@@ -115,13 +131,13 @@ export const CATEGORY_FAQS = {
     },
     {
       q: 'Will my hat ship safely?',
-      a: 'We pack carefully for US delivery. Carrier and timing details are on the Shipping Policy page, and tracking is sent when available. Damaged-in-transit issues should be reported via Contact with photos of the package.',
+      a: 'SHIPPING_ANSWER We pack carefully for US delivery. Damaged-in-transit issues should be reported via Contact with photos of the package.',
     },
   ],
   patches: [
     {
       q: 'How do I attach a patch?',
-      a: 'Follow the method listed on the product page (sew-on, iron-on, or adhesive). Test on a scrap area when heat is involved. For jacket or vest placement ideas, Contact us — we are happy to share simple tips.',
+      a: 'Follow the method listed on the product page. Our current patch listing is an embroidered design for vest or jacket use — do not assume iron-on or peel-and-stick unless the product text says so. Contact us for simple placement tips.',
     },
     {
       q: 'Do patches ship with other gear?',
@@ -131,8 +147,8 @@ export const CATEGORY_FAQS = {
 };
 
 function fillPolicyAnswers(faqs, settings) {
-  const shipping = `${shippingPolicySummary(settings)} Orders ship within the United States. Carrier and tracking details are on the Shipping Policy page.`;
-  const returns = `${returnPolicySummary(settings)} Start a request from the Contact page with your order number.`;
+  const shipping = shippingPolicySummary(settings);
+  const returns = returnPolicySummary(settings);
   return (faqs || []).map((item) => ({
     ...item,
     a: String(item.a || '')
@@ -161,7 +177,9 @@ function faqsForCategoryBase(category) {
   if (CATEGORY_FAQS[slug]) return CATEGORY_FAQS[slug];
   if (name.includes('bell')) return CATEGORY_FAQS['guardian-bells'];
   if (name.includes('boot')) return CATEGORY_FAQS.boots;
-  if (name.includes('jacket')) return CATEGORY_FAQS.jackets;
+  if (name.includes('jacket') || name.includes('peacoat') || name.includes('coat')) {
+    return CATEGORY_FAQS.jackets;
+  }
   if (name.includes('glove')) return CATEGORY_FAQS.gloves;
   if (name.includes('hat') || name.includes('cowboy')) return CATEGORY_FAQS.hats;
   if (name.includes('patch')) return CATEGORY_FAQS.patches;

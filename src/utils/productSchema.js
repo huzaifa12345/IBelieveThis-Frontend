@@ -9,9 +9,29 @@ export function cleanPlainText(value, max = 5000) {
     .slice(0, max);
 }
 
+/** GS1 mod-10 check digit for GTIN-8/12/13/14 (digits only, including check digit). */
+export function isValidGtinCheckDigit(digits) {
+  const s = String(digits ?? '');
+  if (!/^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$/.test(s)) return false;
+  const body = s.slice(0, -1);
+  const check = Number(s.slice(-1));
+  let sum = 0;
+  const reversed = body.split('').reverse();
+  for (let i = 0; i < reversed.length; i += 1) {
+    const n = Number(reversed[i]);
+    sum += i % 2 === 0 ? n * 3 : n;
+  }
+  const expected = (10 - (sum % 10)) % 10;
+  return expected === check;
+}
+
+/**
+ * Emit gtin8/12/13/14 only when the barcode is all digits, a valid GS1 length,
+ * and has a correct GS1 check digit. Otherwise omit.
+ */
 export function gtinProperty(barcode) {
   const digits = String(barcode ?? '').trim();
-  if (!/^\d+$/.test(digits)) return null;
+  if (!isValidGtinCheckDigit(digits)) return null;
   if (digits.length === 8) return { gtin8: digits };
   if (digits.length === 12) return { gtin12: digits };
   if (digits.length === 13) return { gtin13: digits };
@@ -40,6 +60,28 @@ export function buildProductOfferExtras(settings = {}) {
     };
   }
 
+  const deliveryTime = {
+    '@type': 'ShippingDeliveryTime',
+    handlingTime: {
+      '@type': 'QuantitativeValue',
+      minValue: shipping.handlingDays.min,
+      maxValue: shipping.handlingDays.max,
+      unitCode: 'DAY',
+    },
+  };
+  if (
+    shipping.transitDays &&
+    Number.isFinite(shipping.transitDays.min) &&
+    Number.isFinite(shipping.transitDays.max)
+  ) {
+    deliveryTime.transitTime = {
+      '@type': 'QuantitativeValue',
+      minValue: shipping.transitDays.min,
+      maxValue: shipping.transitDays.max,
+      unitCode: 'DAY',
+    };
+  }
+
   return {
     priceValidUntil: priceValidUntil(1),
     shippingDetails: {
@@ -53,21 +95,7 @@ export function buildProductOfferExtras(settings = {}) {
         '@type': 'DefinedRegion',
         addressCountry: 'US',
       },
-      deliveryTime: {
-        '@type': 'ShippingDeliveryTime',
-        handlingTime: {
-          '@type': 'QuantitativeValue',
-          minValue: shipping.handlingDays.min,
-          maxValue: shipping.handlingDays.max,
-          unitCode: 'DAY',
-        },
-        transitTime: {
-          '@type': 'QuantitativeValue',
-          minValue: shipping.transitDays.min,
-          maxValue: shipping.transitDays.max,
-          unitCode: 'DAY',
-        },
-      },
+      deliveryTime,
     },
     hasMerchantReturnPolicy: returnPolicy,
   };
@@ -106,8 +134,8 @@ export function buildProductJsonLd({
     5000
   );
   const brandName = String(product.brand || '').trim() || siteName;
-  const sku = product.sku || `SKU-${product.id}`;
   const mpn = String(product.mpn || '').trim();
+  const gtin = gtinProperty(product.barcode);
 
   const schema = {
     '@context': 'https://schema.org/',
@@ -115,9 +143,8 @@ export function buildProductJsonLd({
     name: product.name,
     image: productImages(product, siteUrl),
     description,
-    sku,
     ...(mpn ? { mpn } : {}),
-    ...(gtinProperty(product.barcode) || {}),
+    ...(gtin || {}),
     category: categoryName,
     brand: { '@type': 'Brand', name: brandName },
     url,
