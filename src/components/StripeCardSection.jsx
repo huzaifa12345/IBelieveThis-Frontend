@@ -10,7 +10,7 @@ const StripeCardSection = ({ onReady }) => {
   }, [stripe, elements, onReady]);
 
   return (
-    <div className="ch-stripe-box">
+    <div className="ch-stripe-box" data-clarity-mask="True">
       <PaymentElement
         options={{
           layout: 'tabs',

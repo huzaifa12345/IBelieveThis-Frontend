@@ -491,7 +491,7 @@ const Checkout = () => {
 
   if (authLoading) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container text-center py-5">
           <div className="ch-industrial-card py-5">
@@ -506,7 +506,7 @@ const Checkout = () => {
 
   if (items.length === 0 && !orderPlaced) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container text-center py-5">
           <div className="ch-industrial-card py-5">
@@ -523,7 +523,7 @@ const Checkout = () => {
 
   if (orderPlaced) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <div className="container text-center py-5">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="ch-success-card">
             <div className="ch-success-icon-wrap">
@@ -539,7 +539,7 @@ const Checkout = () => {
   }
 
   return (
-    <div className="ch-checkout-page-wrapper">
+    <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
       <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
       
       <div className="container py-5">

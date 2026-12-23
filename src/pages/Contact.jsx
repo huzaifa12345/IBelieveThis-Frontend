@@ -78,7 +78,7 @@ const Contact = () => {
 
           <div className="row g-4 mt-1">
             <div className="col-lg-7">
-              <form className="info-card" onSubmit={onSubmit}>
+              <form className="info-card" onSubmit={onSubmit} data-clarity-mask="True">
                 <h2 className="info-card-title">Send a message</h2>
                 <div className="mb-3">
                   <label className="form-label text-white">Name *</label>

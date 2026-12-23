@@ -349,7 +349,7 @@
 
 
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FaStar, FaTruck, FaShoppingCart, FaShieldAlt, FaInfoCircle, FaCheckCircle, FaUndo, FaLock, FaSearch, FaArrowRight } from 'react-icons/fa';
 import { ShoppingCart, Star, Truck, Shield } from 'lucide-react';
@@ -393,6 +393,7 @@ import '../assets/css/ThemeHome.css';
 const ThemeProductDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { addToCart } = useCart();
   const { handleAddToCart: handleCardAddToCart } = useCardAddToCart();
   const [product, setProduct] = useState(null);
@@ -429,6 +430,12 @@ const ThemeProductDetail = () => {
     fetchProduct();
     fetchSizes();
   }, [slug]);
+
+  useEffect(() => {
+    if (searchParams.get('review') !== '1' || loading || !product) return;
+    const el = document.getElementById('write-review');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [searchParams, loading, product]);
 
   useEffect(() => {
     let cancelled = false;
@@ -484,7 +491,7 @@ const ThemeProductDetail = () => {
       // Canonicalize barcode/id URLs to the SEO name slug
       const canonicalSlug = productPathSlug(productData);
       if (canonicalSlug && slug !== canonicalSlug) {
-        navigate(productPath(productData), { replace: true });
+        navigate(`${productPath(productData)}${window.location.search || ''}`, { replace: true });
       }
 
       if (productData?.images && productData.images.length > 0) {
@@ -614,10 +621,11 @@ const ThemeProductDetail = () => {
     e.preventDefault();
     const formData = new FormData(e.target);
     const name = formData.get('name');
+    const email = formData.get('email');
     const comment = formData.get('comment');
     const ratingValue = formRating;
 
-    if (!name || !comment) {
+    if (!name || !email || !comment) {
       toast.error('Please fill in all required fields');
       return;
     }
@@ -629,6 +637,7 @@ const ThemeProductDetail = () => {
     try {
       await themeApi.createReview({
         customer_name: name.trim(),
+        email: String(email).trim(),
         rating: ratingValue,
         comment: comment.trim(),
         product_id: product?.id || null,
@@ -947,16 +956,26 @@ const ThemeProductDetail = () => {
 
               <div className="row g-4 align-items-start">
                 <div className="col-lg-4">
-                  <div className="write-review-card">
+                  <div className="write-review-card" id="write-review">
                     <h5>Write a review</h5>
-                    <p className="write-review-hint">Honest feedback helps other riders choose with confidence.</p>
-                    <form onSubmit={handleReviewSubmit} className="review-form">
+                    <p className="write-review-hint">Verified buyers only. Use the email from your paid order. Honest feedback helps other riders choose with confidence.</p>
+                    <form onSubmit={handleReviewSubmit} className="review-form" data-clarity-mask="True">
                       <label className="review-label">Your name</label>
                       <input
                         type="text"
                         name="name"
                         className="form-control review-input"
                         placeholder="How should we credit you?"
+                        required
+                      />
+
+                      <label className="review-label">Order email</label>
+                      <input
+                        type="email"
+                        name="email"
+                        className="form-control review-input"
+                        placeholder="Email used at checkout"
+                        autoComplete="email"
                         required
                       />
 

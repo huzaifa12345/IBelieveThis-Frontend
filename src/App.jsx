@@ -14,6 +14,7 @@ import ThemeHome from './pages/ThemeHome';
 import MetaPixel from './components/MetaPixel';
 import GaAnalytics from './components/GaAnalytics';
 import SiteAnalytics from './components/SiteAnalytics';
+import ClarityAnalytics from './components/ClarityAnalytics';
 
 const About = lazy(() => import('./pages/About'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
@@ -48,6 +49,7 @@ function App() {
           <Router>
             <MetaPixel />
             <GaAnalytics />
+            <ClarityAnalytics />
             <SiteAnalytics />
             <CardAddToCartProvider>
               <div className="App">
