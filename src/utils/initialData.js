@@ -30,6 +30,26 @@ export function readInitialCategory(categorySlug) {
   return data;
 }
 
+export function readInitialAllProducts() {
+  const data = readInitialData();
+  if (data?.type !== 'all-products' || !Array.isArray(data.products)) return null;
+  return data;
+}
+
+export function readInitialSettings() {
+  const data = readInitialData();
+  if (data?.settings && typeof data.settings === 'object') return data.settings;
+  return null;
+}
+
+export function readInitialPolicyBody(key) {
+  const data = readInitialData();
+  if (!key) return '';
+  if (data?.type === 'policy' && data.key === key && data.body) return String(data.body);
+  const fromSettings = data?.settings?.[key];
+  return fromSettings ? String(fromSettings) : '';
+}
+
 export function clearLcpProductShell() {
   if (typeof document === 'undefined') return;
   document.getElementById('lcp-product-shell')?.remove();

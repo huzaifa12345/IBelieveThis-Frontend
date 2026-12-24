@@ -3,7 +3,8 @@ import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { FaSearch, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import ThemeFooter from '../components/ThemeFooter';
 import TopBar from '../components/TopBar';
 import FilterBar from '../components/FilterBar';
@@ -20,6 +21,7 @@ import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHe
 import './DynamicCategory.css';
 
 const DynamicCategory = () => {
+  useClearLcpPageShell();
   const { categorySlug } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -239,7 +241,7 @@ const DynamicCategory = () => {
   return (
     <div className="ct-category-page-wrapper">
       <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-      <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+      <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
 
       <FilterBar
         searchQuery={searchQuery}

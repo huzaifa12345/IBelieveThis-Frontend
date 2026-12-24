@@ -15,6 +15,10 @@
   min-height: 100vh;
 }
 
+.ap-catalog {
+  min-height: 70vh;
+}
+
 /* Hero Section */
 .ap-hero-section {
   background: linear-gradient(135deg, #2C2C2E 0%, #1C1C1E 100%);

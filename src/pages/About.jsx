@@ -1,15 +1,16 @@
-import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import { useState, useEffect } from 'react';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { SITE_NAME, setPageSeo, injectJsonLd, removeJsonLd, buildOrganizationSchema, ORG_DISAMBIGUATION } from '../utils/seo';
 import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const About = () => {
+  useClearLcpPageShell();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const { get, settings } = useStoreSettings();
   const email = get('contact_email', '');
@@ -35,16 +36,11 @@ const About = () => {
     <div className="info-page-wrapper">
       <header className="modern-header">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-        <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+        <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
       </header>
 
       <section className="container py-5">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="row g-4 align-items-start"
-        >
+        <div className="row g-4 align-items-start">
           <div className="col-lg-7">
             <p className="info-eyebrow">Our Story</p>
             <h1 className="info-title">
@@ -111,7 +107,7 @@ const About = () => {
               </ul>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       <section className="container pb-5">

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { FaqAnswerText } from '../components/FaqSection';
 import { buildSiteFaqs, toFaqPageSchema } from '../content/faqs';
 import { setPageSeo, injectJsonLd, removeJsonLd, SITE_NAME } from '../utils/seo';
@@ -12,6 +12,7 @@ import { getShippingConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const Faq = () => {
+  useClearLcpPageShell();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const { settings } = useStoreSettings();
   const faqs = buildSiteFaqs(settings);
@@ -31,11 +32,11 @@ const Faq = () => {
     <div className="info-page-wrapper">
       <header className="modern-header">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-        <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+        <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
       </header>
 
       <section className="container py-5">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        <div>
           <p className="info-eyebrow">Help</p>
           <h1 className="info-title">
             Frequently Asked <span>Questions</span>
@@ -80,7 +81,7 @@ const Faq = () => {
               Contact
             </Link>
           </p>
-        </motion.div>
+        </div>
       </section>
 
       <ThemeFooter />

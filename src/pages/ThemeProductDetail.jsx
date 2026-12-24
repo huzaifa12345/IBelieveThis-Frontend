@@ -351,12 +351,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { readInitialProduct } from '../utils/initialData';
-import { motion } from 'framer-motion';
+import { useClearLcpPageShell, useClearLcpProductShell } from '../hooks/useClearLcpPageShell';
 import { FaStar, FaTruck, FaShoppingCart, FaShieldAlt, FaInfoCircle, FaCheckCircle, FaUndo, FaLock, FaSearch, FaArrowRight } from 'react-icons/fa';
 import { ShoppingCart, Star, Truck, Shield } from 'lucide-react';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
 import { useCart } from '../context/CartContext';
 import { useLogo } from '../context/LogoContext';
 import TopBar from '../components/TopBar';
@@ -424,6 +424,7 @@ function productSaleOrListPrice(product) {
 }
 
 const ThemeProductDetail = () => {
+  useClearLcpPageShell();
   const { slug } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -433,6 +434,8 @@ const ThemeProductDetail = () => {
   const [loading, setLoading] = useState(() => !readInitialProduct(slug));
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [galleryReady, setGalleryReady] = useState(false);
+  useClearLcpProductShell(galleryReady);
   const [selectedSize, setSelectedSize] = useState('');
   const [sizes, setSizes] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -445,6 +448,7 @@ const ThemeProductDetail = () => {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [priceConfirmError, setPriceConfirmError] = useState('');
   const [addingToCart, setAddingToCart] = useState(false);
+  const galleryImgRef = useRef(null);
   const freshProductRef = useRef(null);
   const refreshPromiseRef = useRef(null);
   const refreshStatusRef = useRef('idle');
@@ -463,6 +467,11 @@ const ThemeProductDetail = () => {
     reviews.length > 0
       ? reviews.reduce((a, b) => a + Number(b.rating || 0), 0) / reviews.length
       : 0;
+
+  useEffect(() => {
+    const node = galleryImgRef.current;
+    if (node?.complete && node.naturalWidth > 0) setGalleryReady(true);
+  }, [product, selectedImage, loading]);
 
   useEffect(() => {
     const seeded = readInitialProduct(slug);
@@ -819,7 +828,7 @@ const ThemeProductDetail = () => {
   return (
     <div className="detail-page-wrapper">
       <header className="modern-header"><TopBar onMenuToggle={() => setSideDrawerOpen(true)} /></header>
-      <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+      <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
 
       <div className="container py-5">
         <nav aria-label="Breadcrumb" className="mb-3" style={{ fontSize: '0.9rem', opacity: 0.9 }}>
@@ -857,6 +866,8 @@ const ThemeProductDetail = () => {
                   fetchPriority="high"
                   loading="eager"
                   decoding="async"
+                  ref={galleryImgRef}
+                  onLoad={() => setGalleryReady(true)}
                 />
               </div>
               <div className="thumb-row mt-3 d-flex gap-2" role="list">

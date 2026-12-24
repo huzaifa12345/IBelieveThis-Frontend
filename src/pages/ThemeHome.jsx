@@ -13,6 +13,7 @@ import { productPath, categoryPath, setPageSeo, injectJsonLd, removeJsonLd, SITE
 import { cardImage, cardSrcSet, heroImage, heroSrcSet } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { useStoreSettings } from '../hooks/useStoreSettings';
+import { whenPageStylesReady } from '../utils/mainCssReady';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 
 import '../assets/css/ThemeHome.css';
@@ -104,25 +105,45 @@ const ThemeHome = () => {
         if (!heroSlides[0]?.image) setHeroReady(true);
     }, [heroSlides]);
 
-    // Drop fixed LCP shell only after React hero has painted (shell is outside #root)
+    // Drop fixed LCP shell only after React hero has painted and the main stylesheet is applied
     useEffect(() => {
         const shell = document.getElementById('lcp-hero-shell');
         if (!shell) return undefined;
+        let cancelled = false;
+        const drop = () => {
+            if (!cancelled) shell.remove();
+        };
         if (heroReady) {
-            const drop = () => shell.remove();
+            let painted = false;
+            let cssReady = false;
+            const tryDrop = () => {
+                if (painted && cssReady) drop();
+            };
+            const markPainted = () => {
+                painted = true;
+                tryDrop();
+            };
             if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(() => requestAnimationFrame(drop));
+                requestAnimationFrame(() => requestAnimationFrame(markPainted));
             } else {
-                drop();
+                markPainted();
             }
-            return undefined;
+            whenPageStylesReady().then(() => {
+                cssReady = true;
+                tryDrop();
+            });
         }
         // Failsafe: never leave the overlay stuck
         const t = window.setTimeout(() => {
-            shell.remove();
-            setHeroReady(true);
+            whenPageStylesReady(2000).then(() => {
+                drop();
+                setHeroReady(true);
+            });
         }, 4000);
-        return () => window.clearTimeout(t);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(t);
+        };
     }, [heroReady]);
 
     // Hero settings — if bootstrap exists, wait for LCP before API (bandwidth)

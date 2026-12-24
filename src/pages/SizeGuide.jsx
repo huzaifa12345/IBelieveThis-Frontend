@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { SIZE_GUIDE } from '../content/sizeGuide';
 import { setPageSeo, SITE_NAME } from '../utils/seo';
 import '../assets/css/InfoPages.css';
@@ -37,6 +37,7 @@ function SizeTable({ table }) {
 }
 
 const SizeGuide = () => {
+  useClearLcpPageShell();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -51,11 +52,11 @@ const SizeGuide = () => {
     <div className="info-page-wrapper">
       <header className="modern-header">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-        <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+        <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
       </header>
 
       <section className="container py-5">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        <div>
           <p className="info-eyebrow">Fit</p>
           <h1 className="info-title">
             Size <span>Guide</span>
@@ -81,7 +82,7 @@ const SizeGuide = () => {
             </Link>
             .
           </p>
-        </motion.div>
+        </div>
       </section>
 
       <ThemeFooter />

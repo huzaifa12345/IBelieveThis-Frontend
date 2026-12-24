@@ -3,9 +3,11 @@ import { useEffect } from 'react';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import { setPageSeo, SITE_NAME } from '../utils/seo';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import '../assets/css/InfoPages.css';
 
 const NotFound = () => {
+  useClearLcpPageShell();
   useEffect(() => {
     setPageSeo({
       title: 'Page Not Found',
