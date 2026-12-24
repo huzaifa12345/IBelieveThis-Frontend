@@ -1,17 +1,38 @@
 /**
  * Meta (Facebook) Pixel helpers.
  * Set VITE_META_PIXEL_ID in Frontend/.env and Vercel env.
+ * Same bot skip as GA4. No events on /admin, /login, /register, /change-password.
  */
 
+import { isLikelyBot } from './ga4';
+
 const PIXEL_ID = String(import.meta.env.VITE_META_PIXEL_ID || '').trim();
+const SKIP_PREFIXES = ['/admin', '/login', '/register', '/change-password'];
+const INITIATE_CHECKOUT_KEY = 'meta_initiate_checkout';
+
+export function shouldSkipMetaPixelPath(pathname = '') {
+  return SKIP_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function shouldTrackMetaPixel() {
+  if (!PIXEL_ID) return false;
+  if (typeof window === 'undefined') return false;
+  if (isLikelyBot()) return false;
+  if (shouldSkipMetaPixelPath(window.location?.pathname || '')) return false;
+  return true;
+}
+
+function cartFingerprint(items = []) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => `${item.id}:${Math.max(1, Number(item.quantity) || 1)}:${item.selected_size || item.selectedSize || ''}`)
+    .join('|');
+}
 
 function ensureFbq() {
-  if (typeof window === 'undefined') return null;
-  if (!PIXEL_ID) return null;
+  if (!shouldTrackMetaPixel()) return null;
 
   if (!window.fbq) {
     // Standard Meta base snippet
-    // eslint-disable-next-line no-unused-expressions
     !(function (f, b, e, v, n, t, s) {
       if (f.fbq) return;
       n = f.fbq = function () {
@@ -77,6 +98,14 @@ export function trackInitiateCheckout(items = [], total = 0) {
   const fbq = ensureFbq();
   if (!fbq) return;
   const list = Array.isArray(items) ? items : [];
+  const fingerprint = cartFingerprint(list);
+  if (!fingerprint) return;
+  try {
+    if (sessionStorage.getItem(INITIATE_CHECKOUT_KEY) === fingerprint) return;
+    sessionStorage.setItem(INITIATE_CHECKOUT_KEY, fingerprint);
+  } catch {
+    /* sessionStorage optional; still fire once for this call */
+  }
   fbq('track', 'InitiateCheckout', {
     content_ids: list.map((i) => String(i.id)),
     contents: list.map((i) => ({

@@ -19,7 +19,19 @@ import {
   sizeGuideHtml,
   termsPolicyHtml,
 } from '../src/content/prerenderPageBodies.js';
-import { heroImage, heroPreloadAttrs, ogShareImage } from '../src/utils/cloudinary.js';
+import {
+  cardImage,
+  cardSrcSet,
+  galleryImage,
+  galleryPreloadAttrs,
+  gallerySrcSet,
+  heroImage,
+  heroPreloadAttrs,
+  ogShareImage,
+  PRODUCT_CARD_SIZES,
+  PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_SRC_WIDTH,
+} from '../src/utils/cloudinary.js';
 import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
 import { buildMetaDescription, formatPageTitle, productImageAlt, truncateAtWordBoundary } from '../src/utils/textSeo.js';
 import { getReturnConfig, returnPolicySummary, shippingPolicySummary } from '../src/utils/storePolicy.js';
@@ -139,7 +151,59 @@ async function fetchAllProducts(apiBase) {
   return products;
 }
 
-function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap, noindex = false, titleMaxLen } = {}) {
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+function publicProductPayload(product) {
+  if (!product || typeof product !== 'object') return null;
+  const plain = { ...product };
+  delete plain.sku;
+  delete plain.barcode;
+  return plain;
+}
+
+function newestFirst(list) {
+  return [...list].sort((a, b) => {
+    const tb = new Date(b.created_at || 0).getTime();
+    const ta = new Date(a.created_at || 0).getTime();
+    if (tb !== ta) return tb - ta;
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+}
+
+function productGalleryImgHtml(src, alt, { lcp = false } = {}) {
+  const href = galleryImage(src, PRODUCT_GALLERY_SRC_WIDTH) || src;
+  if (!lcp) {
+    return `<img src="${escapeHtml(href)}" alt="${escapeHtml(alt)}" width="800" height="800" loading="lazy" decoding="async" />`;
+  }
+  const srcset = gallerySrcSet(src);
+  const srcsetAttr = srcset ? ` srcset="${escapeHtml(srcset)}"` : '';
+  return `<img src="${escapeHtml(href)}"${srcsetAttr} sizes="${escapeHtml(PRODUCT_GALLERY_SIZES)}" alt="${escapeHtml(alt)}" width="1000" height="1000" fetchpriority="high" loading="eager" decoding="async" />`;
+}
+
+function productCardImgHtml(src, alt, { lcp = false } = {}) {
+  const href = cardImage(src) || src;
+  const srcset = cardSrcSet(src);
+  const srcsetAttr = srcset ? ` srcset="${escapeHtml(srcset)}"` : '';
+  const priority = lcp
+    ? ' fetchpriority="high" loading="eager"'
+    : ' loading="lazy"';
+  return `<img src="${escapeHtml(href)}"${srcsetAttr} sizes="${escapeHtml(PRODUCT_CARD_SIZES)}" alt="${escapeHtml(alt)}" width="300" height="300"${priority} decoding="async" />`;
+}
+
+function imagePreloadTag(preload) {
+  if (!preload?.href) return '';
+  const srcset = preload.imagesrcset
+    ? ` imagesrcset="${escapeHtml(preload.imagesrcset)}"`
+    : '';
+  const sizes = preload.imagesizes
+    ? ` imagesizes="${escapeHtml(preload.imagesizes)}"`
+    : '';
+  return `<link rel="preload" as="image" href="${escapeHtml(preload.href)}"${srcset}${sizes} fetchpriority="high" />`;
+}
+
+function injectHead(html, { title, description, path: pagePath, image, jsonLd, type = 'website', heroPreload, heroBootstrap, imagePreload, initialData, noindex = false, titleMaxLen } = {}) {
   const url = `${SITE}${pagePath}`;
   const rawImg = image || `${SITE}/og-image.jpg`;
   const img = ogShareImage(rawImg) || rawImg;
@@ -149,7 +213,9 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
   // Idempotent: strip prior prerender hero tags if build re-ran on dirty dist
   out = out.replace(/<link\s+rel="preload"\s+as="image"[^>]*>\s*/gi, '');
   out = out.replace(/<script>\s*window\.__HERO_BOOTSTRAP__\s*=[\s\S]*?<\/script>\s*/gi, '');
+  out = out.replace(/<script>\s*window\.__INITIAL_DATA__\s*=[\s\S]*?<\/script>\s*/gi, '');
   out = out.replace(/<div id="lcp-hero-shell"[\s\S]*?<\/div>\s*/i, '');
+  out = out.replace(/<div id="lcp-product-shell"[\s\S]*?<\/div>\s*/i, '');
   out = out.replace(/<html[^>]*>/i, '<html lang="en-US">');
   out = out.replace(/<meta name="geo\.region"[^>]*>\s*/gi, '');
   out = out.replace(/<meta name="geo\.placename"[^>]*>\s*/gi, '');
@@ -193,10 +259,8 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
     }
   }
 
-  // Single-URL preload (no imagesrcset) — retina + 100vw was selecting 1200w on mobile
-  const preloadTag = heroPreload?.href
-    ? `<link rel="preload" as="image" href="${escapeHtml(heroPreload.href)}" fetchpriority="high" />`
-    : '';
+  // Home hero stays a single-URL preload. Product/category LCP uses imagesrcset + imagesizes
+  // matching the gallery/card <img> exactly.
   const bootstrapTag = heroBootstrap?.image
     ? `<script>window.__HERO_BOOTSTRAP__=${JSON.stringify({
         image: heroBootstrap.image,
@@ -204,18 +268,35 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
         description: heroBootstrap.description || '',
       })};</script>`
     : '';
+  const initialDataTag = initialData
+    ? `<script>window.__INITIAL_DATA__=${jsonForScript(initialData)};</script>`
+    : '';
 
   if (out.includes('<!-- HERO_PRELOAD -->')) {
-    out = out.replace('<!-- HERO_PRELOAD -->', preloadTag);
-  } else if (preloadTag) {
-    out = out.replace('</head>', `  ${preloadTag}\n  </head>`);
+    out = out.replace('<!-- HERO_PRELOAD -->', heroPreload?.href ? imagePreloadTag(heroPreload) : '');
+  } else if (heroPreload?.href) {
+    out = out.replace('</head>', `  ${imagePreloadTag(heroPreload)}\n  </head>`);
+  }
+  if (out.includes('<!-- PRODUCT_PRELOAD -->')) {
+    out = out.replace('<!-- PRODUCT_PRELOAD -->', imagePreload?.href ? imagePreloadTag(imagePreload) : '');
+  } else if (imagePreload?.href) {
+    out = out.replace('</head>', `  ${imagePreloadTag(imagePreload)}\n  </head>`);
   }
   if (out.includes('<!-- HERO_BOOTSTRAP -->')) {
     out = out.replace('<!-- HERO_BOOTSTRAP -->', bootstrapTag);
   } else if (bootstrapTag) {
     out = out.replace('</head>', `  ${bootstrapTag}\n  </head>`);
   }
-  out = out.replace(/<!-- HERO_PRELOAD -->\s*/g, '').replace(/<!-- HERO_BOOTSTRAP -->\s*/g, '');
+  if (out.includes('<!-- INITIAL_DATA -->')) {
+    out = out.replace('<!-- INITIAL_DATA -->', initialDataTag);
+  } else if (initialDataTag) {
+    out = out.replace('</head>', `  ${initialDataTag}\n  </head>`);
+  }
+  out = out
+    .replace(/<!-- HERO_PRELOAD -->\s*/g, '')
+    .replace(/<!-- PRODUCT_PRELOAD -->\s*/g, '')
+    .replace(/<!-- HERO_BOOTSTRAP -->\s*/g, '')
+    .replace(/<!-- INITIAL_DATA -->\s*/g, '');
 
   const blocks = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
   if (blocks.length) {
@@ -308,6 +389,8 @@ async function main() {
     .replace(/<div id="lcp-hero-shell"[\s\S]*?<\/div>\s*/gi, '')
     .replace(/<link\s+rel="preload"\s+as="image"[^>]*>\s*/gi, '')
     .replace(/<script>\s*window\.__HERO_BOOTSTRAP__\s*=[\s\S]*?<\/script>\s*/gi, '')
+    .replace(/<script>\s*window\.__INITIAL_DATA__\s*=[\s\S]*?<\/script>\s*/gi, '')
+    .replace(/<div id="lcp-product-shell"[\s\S]*?<\/div>\s*/gi, '')
     .replace(/<script type="application\/ld\+json" id="prerender-jsonld[^"]*"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
   // Ensure a clean empty #root for injection
   if (!/<div id="root"><\/div>/.test(template)) {
@@ -740,20 +823,22 @@ ${featuredHtml}`
     const slug = categorySlug(cat);
     const pathName = `/category/${slug}`;
     const intro = categoryIntro(cat);
-    const catProducts = products.filter((p) => p.category_id === cat.id);
+    const catProducts = newestFirst(products.filter((p) => p.category_id === cat.id));
     const faqs = faqsForCategory(cat, settings);
     const productLinks = catProducts
-      .map((p) => {
+      .map((p, i) => {
         const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || '';
         return `<li>
 <a href="${SITE}/product/${productSlug(p)}">
-${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(productImageAlt(p.name, 0))}" width="300" height="300" loading="lazy" />` : ''}
+${img ? productCardImgHtml(img, productImageAlt(p.name, 0), { lcp: i === 0 }) : ''}
 <span>${escapeHtml(p.name)}</span>
 </a>
 ${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || p.price))} USD</span>` : ''}
 </li>`;
       })
       .join('');
+    const firstCatImg = (Array.isArray(catProducts[0]?.images) && catProducts[0].images[0]) || catProducts[0]?.image_url || '';
+    const categoryPageProducts = catProducts.slice(0, 12).map(publicProductPayload);
 
     const breadcrumb = {
       '@context': 'https://schema.org',
@@ -786,7 +871,24 @@ ${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || 
           title: cat.name,
           description: buildMetaDescription(intro, { settings }),
           path: pathName,
-          image: cat.image_url || `${SITE}/og-image.jpg`,
+          image: cat.image_url || firstCatImg || `${SITE}/og-image.jpg`,
+          imagePreload: firstCatImg ? {
+            href: cardImage(firstCatImg) || firstCatImg,
+            imagesrcset: cardSrcSet(firstCatImg),
+            imagesizes: PRODUCT_CARD_SIZES,
+          } : null,
+          initialData: {
+            type: 'category',
+            slug,
+            category: cat,
+            products: categoryPageProducts,
+            pagination: {
+              page: 1,
+              limit: 12,
+              total: catProducts.length,
+              pages: Math.max(1, Math.ceil(catProducts.length / 12)),
+            },
+          },
           jsonLd: [breadcrumb, itemList, toFaqPageSchema(faqs), orgSchema()],
         }),
         `<h1>${escapeHtml(cat.name)}</h1>
@@ -826,11 +928,9 @@ ${faqHtml(faqs)}
       .filter(Boolean);
 
     const imgHtml = uniqueImgs
-      .map(
-        (src, i) =>
-          `<img src="${escapeHtml(src)}" alt="${escapeHtml(productImageAlt(p.name, i))}" width="800" height="800" loading="lazy" />`
-      )
+      .map((src, i) => productGalleryImgHtml(src, productImageAlt(p.name, i), { lcp: i === 0 }))
       .join('\n');
+    const galleryPreload = uniqueImgs[0] ? galleryPreloadAttrs(uniqueImgs[0]) : null;
 
     const sizesHtml = sizeLabels.length
       ? `<h2>Available sizes</h2><ul>${sizeLabels
@@ -870,6 +970,12 @@ ${faqHtml(faqs)}
           image: img,
           type: 'product',
           titleMaxLen: 60,
+          imagePreload: galleryPreload,
+          initialData: {
+            type: 'product',
+            slug,
+            product: publicProductPayload(p),
+          },
           jsonLd: [productLd, breadcrumb, orgSchema()],
         }),
         `<article>

@@ -1,9 +1,15 @@
-import { createContext, useContext, useReducer, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useReducer, useEffect, useState, useCallback, useRef } from 'react';
 import { themeApi } from '../services/themeApi';
 import { getShippingConfig, shippingCostForSubtotal } from '../utils/storePolicy';
 import { trackAddToCart } from '../utils/metaPixel';
 import { gaAddToCart } from '../utils/ga4';
 import { trackSiteAddToCart } from '../utils/siteAnalytics';
+import {
+  applyCartRevalidation,
+  CART_UPDATED_NOTICE,
+  fetchCartProducts,
+  PRICE_CONFIRM_FAILED,
+} from '../utils/cartRevalidate';
 
 const CartContext = createContext();
 
@@ -18,6 +24,29 @@ const DEFAULT_SHIPPING = {
 };
 
 const cartLineKey = (item) => `${item.id}::${item.selected_size || item.selectedSize || ''}`;
+
+const EMPTY_CART_STATE = {
+  items: [],
+  isOpen: false,
+  shippingMethod: 'standard',
+};
+
+function readStoredCartState() {
+  if (typeof window === 'undefined') return EMPTY_CART_STATE;
+  try {
+    const raw = window.localStorage.getItem('cart');
+    if (!raw) return EMPTY_CART_STATE;
+    const parsed = JSON.parse(raw);
+    return {
+      items: Array.isArray(parsed?.items) ? parsed.items : [],
+      isOpen: false,
+      shippingMethod: parsed?.shippingMethod || 'standard',
+    };
+  } catch (error) {
+    console.error('Error loading cart from localStorage:', error);
+    return EMPTY_CART_STATE;
+  }
+}
 
 const cartReducer = (state, action) => {
   switch (action.type) {
@@ -94,12 +123,14 @@ const cartReducer = (state, action) => {
 };
 
 export const CartProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(cartReducer, {
-    items: [],
-    isOpen: false,
-    shippingMethod: 'standard'
-  });
+  const [state, dispatch] = useReducer(cartReducer, EMPTY_CART_STATE, readStoredCartState);
   const [shippingConfig, setShippingConfig] = useState(DEFAULT_SHIPPING);
+  const [pricesConfirmed, setPricesConfirmed] = useState(() => readStoredCartState().items.length === 0);
+  const [revalidating, setRevalidating] = useState(false);
+  const [cartNotice, setCartNotice] = useState(null);
+  const itemsRef = useRef(state.items);
+  const revalidateSeq = useRef(0);
+  itemsRef.current = state.items;
 
   const refreshShippingSettings = useCallback(async () => {
     try {
@@ -130,25 +161,53 @@ export const CartProvider = ({ children }) => {
     refreshShippingSettings();
   }, [refreshShippingSettings]);
 
-  // Load cart from localStorage on mount
-  useEffect(() => {
-    const savedCart = localStorage.getItem('cart');
-    if (savedCart) {
-      try {
-        const parsedCart = JSON.parse(savedCart);
-        if (parsedCart?.items) {
-          dispatch({ type: 'SET_CART_ITEMS', payload: parsedCart.items });
-        }
-        if (parsedCart?.shippingMethod) {
-          dispatch({ type: 'SET_SHIPPING_METHOD', payload: parsedCart.shippingMethod });
-        }
-      } catch (error) {
-        console.error('Error loading cart from localStorage:', error);
+  const revalidateCart = useCallback(async () => {
+    const items = itemsRef.current;
+    const seq = ++revalidateSeq.current;
+    if (!items.length) {
+      setPricesConfirmed(true);
+      setRevalidating(false);
+      setCartNotice(null);
+      return true;
+    }
+
+    setRevalidating(true);
+    setPricesConfirmed(false);
+    try {
+      const productsById = await fetchCartProducts(items);
+      if (seq !== revalidateSeq.current) return false;
+      const { nextItems, priceChanges, removed } = applyCartRevalidation(items, productsById);
+      dispatch({ type: 'SET_CART_ITEMS', payload: nextItems });
+      if (priceChanges.length || removed.length) {
+        setCartNotice({
+          message: CART_UPDATED_NOTICE,
+          priceChanges,
+          removed,
+        });
+      } else {
+        setCartNotice((prev) => (prev?.message === PRICE_CONFIRM_FAILED ? null : prev));
       }
+      setPricesConfirmed(true);
+      return true;
+    } catch {
+      if (seq !== revalidateSeq.current) return false;
+      setCartNotice({
+        message: PRICE_CONFIRM_FAILED,
+        priceChanges: [],
+        removed: [],
+      });
+      setPricesConfirmed(false);
+      return false;
+    } finally {
+      if (seq === revalidateSeq.current) setRevalidating(false);
     }
   }, []);
 
-  // Save cart to localStorage whenever it changes
+  useEffect(() => {
+    revalidateCart();
+  }, [revalidateCart]);
+
+  // Initial state already comes from localStorage, so the first persist cannot wipe a saved cart.
   useEffect(() => {
     localStorage.setItem('cart', JSON.stringify({
       items: state.items,
@@ -251,7 +310,11 @@ export const CartProvider = ({ children }) => {
     setShippingMethod,
     getCartTotal,
     getCartItemsCount,
-    getShippingCost
+    getShippingCost,
+    pricesConfirmed,
+    revalidating,
+    cartNotice,
+    revalidateCart,
   };
 
   return (

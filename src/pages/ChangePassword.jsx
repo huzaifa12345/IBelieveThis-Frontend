@@ -100,7 +100,7 @@ const ChangePassword = () => {
           <p className="lg-subtitle">Update your account password securely</p>
         </div>
 
-        <form className="lg-form" onSubmit={handleSubmit}>
+        <form className="lg-form" onSubmit={handleSubmit} data-clarity-mask="True">
           <div className="lg-form-group">
             <label htmlFor="email" className="lg-label">
               <Mail size={14} style={{ marginRight: '6px' }} />

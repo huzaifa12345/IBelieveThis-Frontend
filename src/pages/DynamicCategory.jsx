@@ -14,7 +14,8 @@ import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, SITE_
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { buildMetaDescription } from '../utils/textSeo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
-import { cardImage, cardSrcSet } from '../utils/cloudinary';
+import { cardImage, cardSrcSet, PRODUCT_CARD_SIZES } from '../utils/cloudinary';
+import { readInitialCategory } from '../utils/initialData';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
 import './DynamicCategory.css';
 
@@ -25,14 +26,15 @@ const DynamicCategory = () => {
   const { handleAddToCart } = useCardAddToCart();
   const { settings } = useStoreSettings();
 
-  const [category, setCategory] = useState(null);
+  const bootCategory = readInitialCategory(categorySlug);
+  const [category, setCategory] = useState(bootCategory?.category || null);
   const [notFound, setNotFound] = useState(false);
-  const [categoryLoading, setCategoryLoading] = useState(true);
-  const [productsLoading, setProductsLoading] = useState(false);
+  const [categoryLoading, setCategoryLoading] = useState(!bootCategory?.category);
+  const [productsLoading, setProductsLoading] = useState(!(bootCategory?.products?.length));
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [filteredProducts, setFilteredProducts] = useState([]);
+  const [totalPages, setTotalPages] = useState(bootCategory?.pagination?.pages || 1);
+  const [filteredProducts, setFilteredProducts] = useState(bootCategory?.products || []);
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
   const [sortBy, setSortBy] = useState('created_at');
@@ -116,26 +118,45 @@ const DynamicCategory = () => {
   }, [category, categorySlug, filteredProducts]);
 
   useEffect(() => {
+    const seeded = readInitialCategory(categorySlug);
+    if (seeded?.category) {
+      setCategory(seeded.category);
+      setCategoryLoading(false);
+      setNotFound(false);
+    } else {
+      setCategory(null);
+      setCategoryLoading(true);
+    }
+
+    let cancelled = false;
     const fetchCategoryData = async () => {
       try {
-        setCategoryLoading(true);
+        if (!seeded?.category) setCategoryLoading(true);
         setNotFound(false);
         const categoryData = await themeApi.getCategoryById(categorySlug);
+        if (cancelled) return;
         if (!categoryData || categoryData.error || categoryData.success === false) {
-          setNotFound(true);
-          setCategory(null);
+          if (!seeded?.category) {
+            setNotFound(true);
+            setCategory(null);
+          }
           return;
         }
         setCategory(categoryData.data || categoryData);
       } catch (error) {
-        setNotFound(true);
-        setCategory(null);
+        if (!cancelled && !seeded?.category) {
+          setNotFound(true);
+          setCategory(null);
+        }
       } finally {
-        setCategoryLoading(false);
+        if (!cancelled) setCategoryLoading(false);
       }
     };
 
     if (categorySlug) fetchCategoryData();
+    return () => {
+      cancelled = true;
+    };
   }, [categorySlug]);
 
   useEffect(() => {
@@ -150,8 +171,22 @@ const DynamicCategory = () => {
     let cancelled = false;
     const fetchProducts = async () => {
       if (!categorySlug || notFound) return;
-      try {
+      const seeded = readInitialCategory(categorySlug);
+      const unfiltered =
+        currentPage === 1 &&
+        !debouncedSearchQuery &&
+        sortBy === 'created_at' &&
+        priceMin === '' &&
+        priceMax === '';
+      const seededProducts = unfiltered && seeded?.products?.length ? seeded.products : null;
+      if (seededProducts) {
+        setFilteredProducts(seededProducts);
+        setTotalPages(seeded.pagination?.pages || 1);
+        setProductsLoading(false);
+      } else {
         setProductsLoading(true);
+      }
+      try {
         const productsData = await themeApi.getProductsByCategory(categorySlug, {
           page: currentPage,
           limit: 12,
@@ -164,7 +199,7 @@ const DynamicCategory = () => {
         setFilteredProducts(productsData.products || []);
         setTotalPages(productsData.pagination?.pages || 1);
       } catch (error) {
-        if (!cancelled) toast.error('Failed to load products');
+        if (!cancelled && !seededProducts) toast.error('Failed to load products');
       } finally {
         if (!cancelled) setProductsLoading(false);
       }
@@ -268,16 +303,17 @@ const DynamicCategory = () => {
                 <p>Try adjusting your search filters.</p>
               </div>
             ) : (
-              filteredProducts.map((product) => (
+              filteredProducts.map((product, index) => (
                 <div key={product.id} className={`item-card ${viewMode === 'list' ? 'list-card' : ''}`}>
                   <div className="item-thumb" onClick={() => navigate(productPath(product))}>
                     <img
                       src={cardImage(product.images?.[0] || product.image_url) || product.images?.[0] || product.image_url || '/placeholder.png'}
                       srcSet={cardSrcSet(product.images?.[0] || product.image_url)}
-                      sizes="(max-width: 768px) 45vw, 22vw"
+                      sizes={PRODUCT_CARD_SIZES}
                       width={300}
                       height={300}
-                      loading="lazy"
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      fetchPriority={index === 0 ? 'high' : undefined}
                       decoding="async"
                       alt={product.name}
                     />

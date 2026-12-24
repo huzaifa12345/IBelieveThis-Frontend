@@ -78,7 +78,7 @@ const Login = () => {
         </div>
         
         {/* Login Form */}
-        <form className="lg-form" onSubmit={handleSubmit}>
+        <form className="lg-form" onSubmit={handleSubmit} data-clarity-mask="True">
           
           {/* Email Field */}
           <div className="lg-form-group">

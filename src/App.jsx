@@ -11,9 +11,11 @@ import './assets/css/style.css';
 import './assets/css/theme-fixes.css';
 
 import ThemeHome from './pages/ThemeHome';
+import CartRouteRevalidator from './components/CartRouteRevalidator';
 import MetaPixel from './components/MetaPixel';
 import GaAnalytics from './components/GaAnalytics';
 import SiteAnalytics from './components/SiteAnalytics';
+import ClarityAnalytics from './components/ClarityAnalytics';
 
 const About = lazy(() => import('./pages/About'));
 const ReturnPolicy = lazy(() => import('./pages/ReturnPolicy'));
@@ -46,8 +48,10 @@ function App() {
       <CartProvider>
         <LogoProvider>
           <Router>
+            <CartRouteRevalidator />
             <MetaPixel />
             <GaAnalytics />
+            <ClarityAnalytics />
             <SiteAnalytics />
             <CardAddToCartProvider>
               <div className="App">

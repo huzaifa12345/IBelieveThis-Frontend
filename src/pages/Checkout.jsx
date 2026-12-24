@@ -16,6 +16,8 @@ import { trackInitiateCheckout, trackPurchase } from '../utils/metaPixel';
 import { gaBeginCheckout, gaPurchase } from '../utils/ga4';
 import { trackSiteBeginCheckout, trackSitePurchase } from '../utils/siteAnalytics';
 import { setPageSeo } from '../utils/seo';
+import { moneyCents } from '../utils/cartRevalidate';
+import CartPriceNotice from '../components/CartPriceNotice';
 import '../assets/css/Checkout.css';
 
 const PENDING_ORDER_KEY = 'pendingStripeOrder';
@@ -55,6 +57,9 @@ const Checkout = () => {
     taxRate,
     taxRatePercent,
     refreshShippingSettings,
+    pricesConfirmed,
+    revalidating,
+    revalidateCart,
   } = useCart();
   
   const navigate = useNavigate();
@@ -89,6 +94,9 @@ const Checkout = () => {
   const [attemptCount, setAttemptCount] = useState(0);
   const [paidTransactionId, setPaidTransactionId] = useState('');
   const [intentNonce, setIntentNonce] = useState(0);
+  const [serverAmount, setServerAmount] = useState(null);
+  const [totalUpdateMessage, setTotalUpdateMessage] = useState('');
+  const [payArmed, setPayArmed] = useState(true);
   const stripeRef = useRef({ stripe: null, elements: null });
   
   const [shippingInfo, setShippingInfo] = useState({
@@ -107,6 +115,10 @@ const Checkout = () => {
   const shipping = getShippingCost(subtotal, shippingMethod);
   const tax = subtotal * (taxRate || 0);
   const total = subtotal + tax + shipping;
+  const displayedTotal = serverAmount != null && moneyCents(serverAmount) !== moneyCents(total)
+    ? Number(serverAmount)
+    : total;
+  const paymentBlocked = !pricesConfirmed || revalidating;
   const cartFingerprint = useMemo(
     () => items.map((item) => `${item.id}:${item.quantity}`).join('|'),
     [items]
@@ -196,9 +208,14 @@ const Checkout = () => {
   }, [shippingInfo.email, shippingInfo.firstName, shippingInfo.lastName, shippingInfo.phone]);
 
   useEffect(() => {
-    if (items.length === 0) {
+    revalidateCart();
+  }, [revalidateCart]);
+
+  useEffect(() => {
+    if (items.length === 0 || !pricesConfirmed) {
       setClientSecret('');
       setPaymentIntentId('');
+      setServerAmount(null);
       return;
     }
 
@@ -216,11 +233,13 @@ const Checkout = () => {
         if (!cancelled) {
           setClientSecret(data.clientSecret);
           setPaymentIntentId(data.paymentIntentId || '');
+          setServerAmount(data.amount);
         }
       } catch (error) {
         if (!cancelled) {
           setClientSecret('');
           setPaymentIntentId('');
+          setServerAmount(null);
           setIntentError(error.response?.data?.error || 'Unable to start Stripe payment.');
         }
       }
@@ -230,7 +249,22 @@ const Checkout = () => {
     return () => {
       cancelled = true;
     };
-  }, [cartFingerprint, items, intentNonce]);
+  }, [cartFingerprint, items, intentNonce, pricesConfirmed]);
+
+  useEffect(() => {
+    if (serverAmount == null || !pricesConfirmed) {
+      setTotalUpdateMessage('');
+      setPayArmed(true);
+      return;
+    }
+    if (moneyCents(serverAmount) !== moneyCents(total)) {
+      setTotalUpdateMessage(`The total was updated to $${Number(serverAmount).toFixed(2)} because prices changed`);
+      setPayArmed(false);
+      return;
+    }
+    setTotalUpdateMessage('');
+    setPayArmed(true);
+  }, [serverAmount, total, pricesConfirmed]);
 
   const refreshPaymentIntent = useCallback(() => {
     setClientSecret('');
@@ -377,6 +411,10 @@ const Checkout = () => {
   };
 
   const handleNextStep = () => {
+    if (paymentBlocked) {
+      toast.error("We couldn't confirm current prices");
+      return;
+    }
     if (currentStep === 1) {
       if (!validateShippingInfo()) {
         return;
@@ -391,6 +429,14 @@ const Checkout = () => {
   };
 
   const handlePlaceOrder = async () => {
+    if (paymentBlocked) {
+      toast.error("We couldn't confirm current prices");
+      return;
+    }
+    if (!payArmed) {
+      setPayArmed(true);
+      return;
+    }
     setIsSubmitting(true);
     const attempt = attemptCount + 1;
     setAttemptCount(attempt);
@@ -491,7 +537,7 @@ const Checkout = () => {
 
   if (authLoading) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container text-center py-5">
           <div className="ch-industrial-card py-5">
@@ -506,9 +552,10 @@ const Checkout = () => {
 
   if (items.length === 0 && !orderPlaced) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container text-center py-5">
+          <CartPriceNotice />
           <div className="ch-industrial-card py-5">
             <ShoppingBag className="w-20 h-20 mx-auto text-muted mb-4 opacity-20" size={60} />
             <h1 className="ch-industrial-title">Your Cart is Empty</h1>
@@ -523,7 +570,7 @@ const Checkout = () => {
 
   if (orderPlaced) {
     return (
-      <div className="ch-checkout-page-wrapper">
+      <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
         <div className="container text-center py-5">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="ch-success-card">
             <div className="ch-success-icon-wrap">
@@ -539,10 +586,17 @@ const Checkout = () => {
   }
 
   return (
-    <div className="ch-checkout-page-wrapper">
+    <div className="ch-checkout-page-wrapper" data-clarity-mask="True">
       <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
       
       <div className="container py-5">
+        <CartPriceNotice />
+        {totalUpdateMessage ? (
+          <div className="alert alert-warning mb-4" role="alert" data-total-updated="true">
+            {totalUpdateMessage}
+            {!payArmed ? <p className="mb-0 mt-2">Click Pay again to continue with the updated total.</p> : null}
+          </div>
+        ) : null}
         <div className="ch-stepper-container mb-5">
           {steps.map((step, index) => (
             <div key={step.id} className={`ch-step-item-new ${currentStep >= step.id ? 'active' : ''}`}>
@@ -607,7 +661,7 @@ const Checkout = () => {
                     </div>
                   </div>
                   <div className="text-end mt-4">
-                    <button className="ch-btn-gold w-100 w-md-auto" onClick={handleNextStep}>Continue to Payment <ArrowRight size={18} className="ms-2"/></button>
+                    <button className="ch-btn-gold w-100 w-md-auto" onClick={handleNextStep} disabled={paymentBlocked} data-continue-payment="true">Continue to Payment <ArrowRight size={18} className="ms-2"/></button>
                   </div>
                 </motion.div>
             </div>
@@ -646,7 +700,7 @@ const Checkout = () => {
 
                   <div className="d-flex justify-content-between mt-4">
                     <button className="ch-btn-outline-ind" onClick={() => setCurrentStep(1)}><ArrowLeft size={18} className="me-2"/> Back</button>
-                    <button className="ch-btn-gold" onClick={handleNextStep}>Review Order <ArrowRight size={18} className="ms-2"/></button>
+                    <button className="ch-btn-gold" onClick={handleNextStep} disabled={paymentBlocked}>Review Order <ArrowRight size={18} className="ms-2"/></button>
                   </div>
                 </motion.div>
             </div>
@@ -699,13 +753,14 @@ const Checkout = () => {
                     <button
                       className="ch-btn-gold px-5"
                       onClick={handlePlaceOrder}
-                      disabled={isSubmitting || (paymentError?.isOrderFailure ?? false)}
+                      disabled={isSubmitting || paymentBlocked || (paymentError?.isOrderFailure ?? false)}
+                      data-pay-button="true"
                     >
                       {isSubmitting
                         ? 'Processing...'
                         : paymentError
-                          ? `Try Again - $${total.toFixed(2)}`
-                          : `Pay $${total.toFixed(2)}`}
+                          ? `Try Again - $${displayedTotal.toFixed(2)}`
+                          : `Pay $${displayedTotal.toFixed(2)}`}
                     </button>
                   </div>
                 </motion.div>
@@ -731,7 +786,7 @@ const Checkout = () => {
                 <div className="ch-cost-line"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
                 <div className="ch-cost-line"><span>Tax ({Number(taxRatePercent || 0)}%)</span><span>${tax.toFixed(2)}</span></div>
                 <div className="ch-cost-line"><span>Shipping</span><span>{shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`}</span></div>
-                <div className="ch-cost-line total"><span>Total Amount</span><span>${total.toFixed(2)}</span></div>
+                <div className="ch-cost-line total"><span>Total Amount</span><span>${displayedTotal.toFixed(2)}</span></div>
               </div>
               <div className="mt-4 border-top pt-3 opacity-75">
                 <div className="d-flex align-items-center gap-2 mb-2"><Zap size={14} className="ch-text-gold" /> <small>Secure Stripe Encryption</small></div>

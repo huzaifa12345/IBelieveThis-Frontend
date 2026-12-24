@@ -86,7 +86,7 @@ const Register = () => {
           <p className="lg-subtitle">Join us today for a faster shopping experience and exclusive offers</p>
         </div>
         
-        <form className="lg-form" onSubmit={handleSubmit}>
+        <form className="lg-form" onSubmit={handleSubmit} data-clarity-mask="True">
           {/* Name Row */}
           <div className="lg-form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
             <div className="lg-form-group">

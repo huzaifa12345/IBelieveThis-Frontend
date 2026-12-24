@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FaFacebookF, FaInstagram, FaPinterestP, FaEtsy, FaArrowUp } from 'react-icons/fa';
 import { useStoreSettings } from '../hooks/useStoreSettings';
+import EtsyTrustStrip from './EtsyTrustStrip';
 import '../assets/css/Footer.css';
 
 const Footer = () => {
@@ -39,6 +40,8 @@ const Footer = () => {
             ))}
           </div>
         )}
+
+        <EtsyTrustStrip />
 
         <nav className="ts-footer-links" aria-label="Footer">
           <Link to="/about" onClick={handleScrollTop}>About</Link>
