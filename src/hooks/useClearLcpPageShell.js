@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { whenPageStylesReady } from '../utils/mainCssReady';
 
 function dropShell(id) {
   if (typeof document === 'undefined') return;
@@ -13,8 +14,24 @@ function afterPaint(fn) {
   }
 }
 
+function afterPaintAndCss(fn) {
+  let painted = false;
+  let cssReady = false;
+  const tryDrop = () => {
+    if (painted && cssReady) fn();
+  };
+  afterPaint(() => {
+    painted = true;
+    tryDrop();
+  });
+  whenPageStylesReady().then(() => {
+    cssReady = true;
+    tryDrop();
+  });
+}
+
 /**
- * Keep the prerender overlay until this route has mounted and painted.
+ * Keep the prerender overlay until this route has painted AND stylesheets are applied.
  * Matches ThemeHome: double rAF after paint, ~4s safety timeout.
  */
 export function useClearLcpPageShell() {
@@ -27,8 +44,10 @@ export function useClearLcpPageShell() {
       if (!cancelled) dropShell('lcp-page-shell');
     };
 
-    afterPaint(drop);
-    const timeoutId = window.setTimeout(drop, 4000);
+    afterPaintAndCss(drop);
+    const timeoutId = window.setTimeout(() => {
+      whenPageStylesReady(2000).then(drop);
+    }, 4000);
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
@@ -36,7 +55,7 @@ export function useClearLcpPageShell() {
   }, []);
 }
 
-/** Drop the product LCP image overlay after the gallery image is on screen. */
+/** Drop the product LCP image overlay after the gallery image is on screen and CSS is applied. */
 export function useClearLcpProductShell(imageReady) {
   useEffect(() => {
     const shell = document.getElementById('lcp-product-shell');
@@ -48,13 +67,15 @@ export function useClearLcpProductShell(imageReady) {
     };
 
     if (imageReady) {
-      afterPaint(drop);
+      afterPaintAndCss(drop);
       return () => {
         cancelled = true;
       };
     }
 
-    const timeoutId = window.setTimeout(drop, 4000);
+    const timeoutId = window.setTimeout(() => {
+      whenPageStylesReady(2000).then(drop);
+    }, 4000);
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);

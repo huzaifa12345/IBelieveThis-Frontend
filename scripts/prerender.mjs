@@ -19,6 +19,7 @@ import {
   sizeGuideHtml,
   termsPolicyHtml,
 } from '../src/content/prerenderPageBodies.js';
+import { deferMainStylesheets } from './deferMainCss.mjs';
 import {
   cardImage,
   cardSrcSet,
@@ -319,7 +320,7 @@ function writeRoute(relPath, html) {
   const dir = clean ? path.join(distDir, clean) : distDir;
   fs.mkdirSync(dir, { recursive: true });
   const file = clean ? path.join(dir, 'index.html') : path.join(distDir, 'index.html');
-  fs.writeFileSync(file, html, 'utf8');
+  fs.writeFileSync(file, deferMainStylesheets(html), 'utf8');
   console.log('  ✓', clean ? `/${clean}/` : '/');
 }
 
@@ -386,19 +387,26 @@ function injectLcpPageShell(html, inner) {
   const shell = `<!-- LCP_PAGE_SHELL -->
 <div id="lcp-page-shell">
 <style>
-#lcp-page-shell{position:fixed;inset:0;z-index:2147482000;overflow:auto;margin:0;padding:0;background:#0e0d0a;color:#e2e8f0;font-family:Inter,system-ui,sans-serif}
+#lcp-page-shell,#lcp-page-shell *{box-sizing:border-box}
+#lcp-page-shell{position:fixed;inset:0;width:100%;max-width:100vw;z-index:2147482000;overflow:auto;margin:0;padding:0;background:#0e0d0a;color:#e2e8f0;font-family:Inter,system-ui,sans-serif}
 #lcp-page-shell .lcp-page-bar{min-height:153px;padding:24px 0;border-bottom:1px solid rgba(43,108,176,.25);display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url(/banner5.avif) center/cover no-repeat,#0d0d0d}
-#lcp-page-shell .lcp-page-bar img{height:105px;width:auto;display:block}
-#lcp-page-shell .lcp-page-inner{max-width:960px;margin:0 auto;padding:1.75rem 1rem 3rem;line-height:1.65}
-#lcp-page-shell a{color:#5b9bd5}
-#lcp-page-shell h1{font-size:clamp(1.5rem,3vw,2rem);margin:.75rem 0 1rem;color:#f8fafc}
-#lcp-page-shell h2{font-size:1.2rem;margin:1.25rem 0 .5rem;color:#f1f5f9}
+#lcp-page-shell .lcp-page-bar img{height:auto;width:auto;max-height:105px;max-width:min(470px,calc(100vw - 24px));object-fit:contain;display:block}
+#lcp-page-shell .lcp-page-inner{width:100%;max-width:960px;margin:0 auto;padding:1.75rem 1rem 3rem;line-height:1.65}
+#lcp-page-shell a{color:#5b9bd5;text-decoration:none}
+#lcp-page-shell h1{font-size:clamp(1.5rem,3vw,2rem);margin:.75rem 0 1rem;color:#f8fafc;font-weight:700}
+#lcp-page-shell h2{font-size:1.2rem;margin:1.25rem 0 .5rem;color:#f1f5f9;font-weight:700}
 #lcp-page-shell p{font-size:1rem;line-height:1.65;margin:0 0 1rem;color:#cbd5e1}
-#lcp-page-shell pre.policy-pre{white-space:pre-wrap;font:inherit;line-height:1.65;margin:0 0 1rem;color:#e2e8f0}
+#lcp-page-shell ul,#lcp-page-shell ol{margin:0 0 1rem;padding-left:1.25rem}
+#lcp-page-shell li{margin:0 0 .35rem}
+#lcp-page-shell nav{margin:0 0 .85rem;font-size:.95rem}
+#lcp-page-shell figure{margin:1rem 0;max-width:100%}
+#lcp-page-shell figure img{width:100%;height:auto;max-width:100%;aspect-ratio:1/1;object-fit:contain;display:block}
+#lcp-page-shell strong{color:#f8fafc}
+#lcp-page-shell pre,#lcp-page-shell pre.policy-pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:inherit;line-height:1.65;margin:0 0 1rem;color:#e2e8f0;max-width:100%}
 #lcp-page-shell img{max-width:100%;height:auto}
 #lcp-page-shell .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:1rem 0 0}
 #lcp-page-shell .product-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-@media (max-width:390px){#lcp-page-shell .lcp-page-bar{min-height:92px;padding:14px 0}#lcp-page-shell .lcp-page-bar img{height:64px;max-width:min(220px,62vw)}}
+@media (max-width:390px){#lcp-page-shell .lcp-page-bar{min-height:92px;padding:14px 0}#lcp-page-shell .lcp-page-bar img{max-height:64px;max-width:min(220px,62vw)}}
 </style>
 <div class="lcp-page-bar"><img src="/IBelieveThis.png" width="640" height="143" alt="IBelieveThis" decoding="async" /></div>
 <div class="lcp-page-inner seo-ssg">
@@ -423,8 +431,8 @@ function injectLcpProductShell(html, product) {
   const shell = `<!-- LCP_PRODUCT_SHELL -->
 <div id="lcp-product-shell">
 <style>
-#lcp-product-shell{position:fixed;top:153px;left:0;right:0;z-index:2147483000;display:flex;justify-content:center;pointer-events:none;margin:0;padding:12px 24px 0}
-#lcp-product-shell img{width:min(calc(100vw - 48px),560px);height:auto;max-height:482px;object-fit:contain;display:block;background:#111}
+#lcp-product-shell{position:fixed;top:153px;left:0;right:0;bottom:0;z-index:2147483000;display:flex;justify-content:center;align-items:flex-start;pointer-events:none;margin:0;padding:12px 16px 0;background:#0e0d0a;overflow:hidden}
+#lcp-product-shell img{width:min(calc(100vw - 32px),560px);height:min(482px,calc(100vh - 180px));max-width:100%;max-height:min(482px,calc(100vh - 180px));object-fit:contain;display:block;background:#111}
 @media (max-width:390px){#lcp-product-shell{top:92px}}
 </style>
 <img
@@ -465,8 +473,8 @@ function injectLcpHeroShell(html, hero) {
   const alt = escapeHtml(hero.title || 'IBelieveThis');
   const shell = `<div id="lcp-hero-shell" aria-hidden="true">
 <style>
-#lcp-hero-shell{position:fixed;inset:0;z-index:2147483000;margin:0;padding:0;background:#0b0b0b;display:flex;align-items:center;justify-content:center;pointer-events:none}
-#lcp-hero-shell img{width:100%;height:100%;object-fit:cover;display:block}
+#lcp-hero-shell{position:fixed;inset:0;width:100%;max-width:100vw;z-index:2147483000;margin:0;padding:0;background:#0b0b0b;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+#lcp-hero-shell img{width:100%;height:100%;max-width:none;object-fit:cover;display:block;border:0}
 </style>
 <img
   src="${src}"
@@ -907,7 +915,7 @@ ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
     `<h1>404 — Page not found</h1><p>This URL does not match a product, category, or page in our store.</p><p><a href="${SITE}/">Return home</a> · <a href="${SITE}/all-products">Shop Products</a></p>`
   );
   writeRoute('/404', notFoundBody);
-  fs.writeFileSync(path.join(distDir, '404.html'), notFoundBody, 'utf8');
+  fs.writeFileSync(path.join(distDir, '404.html'), deferMainStylesheets(notFoundBody), 'utf8');
 
   const heroPreload = heroBootstrap?.image ? heroPreloadAttrs(heroBootstrap.image) : null;
 
