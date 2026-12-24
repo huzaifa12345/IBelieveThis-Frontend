@@ -394,6 +394,7 @@ import {
 } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
 import { productHasSale, productDiscountPercent, toMoney } from '../utils/cartHelpers';
+import { isProductOutOfStock } from '../utils/cartRevalidate';
 import { trackViewContent } from '../utils/metaPixel';
 import { gaViewItem } from '../utils/ga4';
 import '../assets/css/ThemeProductDetail.css';
@@ -718,6 +719,11 @@ const ThemeProductDetail = () => {
         setProduct(fresh);
       }
 
+      if (isProductOutOfStock(fresh, selectedSize)) {
+        setProduct(fresh);
+        return;
+      }
+
       addToCart({
         ...fresh,
         selectedSize,
@@ -733,6 +739,9 @@ const ThemeProductDetail = () => {
   const handleBuyNow = () => {
     if (requiresSize && !selectedSize) {
       toast.error('Please select a size');
+      return;
+    }
+    if (isProductOutOfStock(product, selectedSize)) {
       return;
     }
     addToCart({ 
@@ -802,6 +811,7 @@ const ThemeProductDetail = () => {
   const isAvailable = Number.isFinite(stockQty)
     ? stockQty > 0
     : (product.stock !== undefined ? Number(product.stock) > 0 : true);
+  const purchaseBlocked = isProductOutOfStock(product, selectedSize);
   const categoryName =
     product.category_relation?.name || product.category || 'Motorcycle Gear';
   const skuValue = product.sku || product.barcode || `SKU-${product.id}`;
@@ -920,10 +930,10 @@ const ThemeProductDetail = () => {
               </div>
 
               <p
-                className={`fw-semibold mb-3 ${isAvailable ? 'text-success' : 'text-danger'}`}
-                data-stock={isAvailable ? 'in-stock' : 'out-of-stock'}
+                className={`fw-semibold mb-3 ${purchaseBlocked ? 'text-danger' : 'text-success'}`}
+                data-stock={purchaseBlocked ? 'out-of-stock' : 'in-stock'}
               >
-                {isAvailable ? 'In Stock — Ready to Ship' : 'Currently Out of Stock'}
+                {purchaseBlocked ? 'Currently out of stock' : 'In Stock — Ready to Ship'}
               </p>
 
               {/* GEO / AEO: structured specs table for crawlers + answer engines */}
@@ -1009,10 +1019,10 @@ const ThemeProductDetail = () => {
                   <button type="button" onClick={() => setQuantity(q => q+1)}>+</button>
                 </div>
                 <div className="action-buttons">
-                  <button className="btn btn-add-cart" onClick={handleAddToCart} disabled={addingToCart}>
+                  <button className="btn btn-add-cart" onClick={handleAddToCart} disabled={addingToCart || purchaseBlocked}>
                     <ShoppingCart className="me-2" size={20} /> ADD TO CART
                   </button>
-                  <button className="btn btn-buy-now" onClick={handleBuyNow}>
+                  <button className="btn btn-buy-now" onClick={handleBuyNow} disabled={purchaseBlocked}>
                     Buy Now
                   </button>
                 </div>

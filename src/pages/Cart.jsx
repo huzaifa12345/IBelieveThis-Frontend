@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import SideDrawer from '../components/SideDrawer';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
+import CartPriceNotice from '../components/CartPriceNotice';
 import '../assets/css/Cart.css'; // Make sure this is the main CSS file
 
 const Cart = () => {
@@ -23,7 +24,9 @@ const Cart = () => {
     getCartTotal, 
     getCartItemsCount,
     getShippingCost,
-    clearCart 
+    clearCart,
+    pricesConfirmed,
+    revalidating,
   } = useCart();
 
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
@@ -48,6 +51,7 @@ const Cart = () => {
       <div className="cart-page-wrapper">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
         <div className="container py-5 text-center empty-cart-container">
+          <CartPriceNotice />
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <div className="empty-cart-circle">
               <ShoppingBag size={80} />
@@ -74,6 +78,7 @@ const Cart = () => {
           <h2 className="navy-title">Cart</h2>
           <span className="item-count-badge">{itemsCount} Items Reserved</span>
         </div>
+        <CartPriceNotice />
 
         <div className="row g-4">
           {/* Cart Items List */}
@@ -166,9 +171,15 @@ const Cart = () => {
                 <span className="total-val">${total.toFixed(2)}</span>
               </div>
 
-              <Link to="/checkout" className="checkout-btn-full">
-                PROCEED TO CHECKOUT <CreditCard size={18} />
-              </Link>
+              {pricesConfirmed && !revalidating ? (
+                <Link to="/checkout" className="checkout-btn-full" data-continue-payment="true">
+                  PROCEED TO CHECKOUT <CreditCard size={18} />
+                </Link>
+              ) : (
+                <button type="button" className="checkout-btn-full" data-continue-payment="true" disabled>
+                  PROCEED TO CHECKOUT <CreditCard size={18} />
+                </button>
+              )}
 
               <div className="trust-badges-cart mt-4">
                 <img src="https://cdn-icons-png.flaticon.com/512/1162/1162499.png" alt="Secure" />
