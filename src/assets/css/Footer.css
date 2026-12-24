@@ -21,6 +21,7 @@
   align-items: center;
   gap: 15px;
   margin-bottom: 25px;
+  min-height: 42px;
 }
 
 .ts-soc-btn {
@@ -74,6 +75,7 @@
 .ts-etsy-trust {
   text-align: center;
   margin: 0 0 16px;
+  min-height: 1.4em;
 }
 
 .ts-etsy-trust a {
@@ -96,6 +98,7 @@
   color: #94a3b8;
   font-size: 13px;
   margin: 0 0 14px;
+  min-height: 1.3em;
 }
 
 .ts-footer-contact a {

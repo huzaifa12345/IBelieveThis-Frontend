@@ -1,11 +1,11 @@
-import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { setPageSeo, SITE_NAME, SITE_URL } from '../utils/seo';
 import { getReturnConfig } from '../utils/storePolicy';
@@ -14,6 +14,7 @@ import '../assets/css/InfoPages.css';
 const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
 const Contact = () => {
+  useClearLcpPageShell();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const { get, settings } = useStoreSettings();
   const [submitting, setSubmitting] = useState(false);
@@ -62,11 +63,11 @@ const Contact = () => {
     <div className="info-page-wrapper">
       <header className="modern-header">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-        <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+        <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
       </header>
 
       <section className="container py-5">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+        <div>
           <p className="info-eyebrow">Get in touch</p>
           <h1 className="info-title">
             Contact <span>{SITE_NAME}</span>
@@ -194,7 +195,7 @@ const Contact = () => {
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       <ThemeFooter />

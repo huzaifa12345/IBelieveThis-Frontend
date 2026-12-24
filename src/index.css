@@ -70,6 +70,84 @@ body {
   margin: 0.5rem 0.5rem 0.5rem 0;
 }
 
+/* Visible prerender overlay: stays until the active route paints */
+#lcp-page-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  background: #0e0d0a;
+  color: #e2e8f0;
+}
+#lcp-page-shell .lcp-page-bar {
+  min-height: 153px;
+  padding: 24px 0;
+  border-bottom: 1px solid rgba(43, 108, 176, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.55)), url('/banner5.avif') center / cover no-repeat, #0d0d0d;
+}
+#lcp-page-shell .lcp-page-bar img {
+  height: 105px;
+  width: auto;
+  display: block;
+}
+#lcp-page-shell .lcp-page-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.75rem 1rem 3rem;
+  line-height: 1.65;
+}
+#lcp-page-shell p {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+#lcp-page-shell pre.policy-pre {
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.65;
+}
+#lcp-page-shell .product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+#lcp-page-shell .product-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  margin: 0;
+}
+#lcp-product-shell {
+  position: fixed;
+  top: 153px;
+  left: 0;
+  right: 0;
+  z-index: 2147483000;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  margin: 0;
+  padding: 12px 24px 0;
+}
+#lcp-product-shell img {
+  width: min(calc(100vw - 48px), 560px);
+  height: auto;
+  max-height: 482px;
+  object-fit: contain;
+  display: block;
+  background: #111;
+}
+
 .App {
   width: 100%;
   min-height: 100vh;

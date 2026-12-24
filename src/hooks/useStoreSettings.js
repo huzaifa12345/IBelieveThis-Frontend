@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import websiteSettingsApi from '../services/websiteSettingsApi';
+import { readInitialSettings } from '../utils/initialData';
 
-let cache = null;
-let cacheAt = 0;
+const bootSettings = readInitialSettings();
+let cache = bootSettings ? { ...bootSettings } : null;
+let cacheAt = 0; // boot settings paint immediately; still refresh from the API
 let inflight = null;
 const TTL_MS = 30 * 1000; // 30s — contact/email edits show quickly on storefront
 

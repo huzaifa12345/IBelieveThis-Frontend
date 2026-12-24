@@ -211,10 +211,13 @@ function injectHead(html, { title, description, path: pagePath, image, jsonLd, t
   const safeDesc = escapeHtml(description);
   let out = html;
   // Idempotent: strip prior prerender hero tags if build re-ran on dirty dist
-  out = out.replace(/<link\s+rel="preload"\s+as="image"[^>]*>\s*/gi, '');
+  out = out.replace(/<link\s+rel="preload"\s+as="image"(?![^>]*href="\/IBelieveThis\.png")[^>]*>\s*/gi, '');
   out = out.replace(/<script>\s*window\.__HERO_BOOTSTRAP__\s*=[\s\S]*?<\/script>\s*/gi, '');
   out = out.replace(/<script>\s*window\.__INITIAL_DATA__\s*=[\s\S]*?<\/script>\s*/gi, '');
   out = out.replace(/<div id="lcp-hero-shell"[\s\S]*?<\/div>\s*/i, '');
+  out = out.replace(/<!-- LCP_PAGE_SHELL -->[\s\S]*?<!-- \/LCP_PAGE_SHELL -->\s*/gi, '');
+  out = out.replace(/<!-- LCP_PRODUCT_SHELL -->[\s\S]*?<!-- \/LCP_PRODUCT_SHELL -->\s*/gi, '');
+  out = out.replace(/<div id="lcp-page-shell"[\s\S]*?<\/div>\s*/i, '');
   out = out.replace(/<div id="lcp-product-shell"[\s\S]*?<\/div>\s*/i, '');
   out = out.replace(/<html[^>]*>/i, '<html lang="en-US">');
   out = out.replace(/<meta name="geo\.region"[^>]*>\s*/gi, '');
@@ -329,6 +332,127 @@ ${inner}
   return html.replace('<div id="root"></div>', `<div id="root">${block}</div>`);
 }
 
+const PUBLIC_BOOT_SETTING_KEYS = [
+  'contact_email',
+  'contact_phone',
+  'contact_address',
+  'business_hours',
+  'reply_time',
+  'service_area',
+  'social_etsy',
+  'social_pinterest',
+  'social_facebook',
+  'social_instagram',
+  'etsy_rating',
+  'etsy_review_count',
+  'etsy_selling_history',
+  'return_window_days',
+  'return_shipping_rule',
+  'return_shipping_fees_amount',
+  'shipping_standard_cost',
+  'shipping_free_threshold',
+  'shipping_standard_label',
+  'tax_rate_percent',
+];
+
+function publicSettingsPayload(settings) {
+  const out = {};
+  PUBLIC_BOOT_SETTING_KEYS.forEach((key) => {
+    const value = settings?.[key];
+    if (value == null || value === '') return;
+    const text = String(value);
+    if (text.startsWith('data:')) return;
+    out[key] = text;
+  });
+  return out;
+}
+
+function withPublicInitialData(initialData, settings) {
+  const boot = publicSettingsPayload(settings);
+  if (initialData?.type === 'policy' && initialData.key && initialData.body) {
+    boot[initialData.key] = String(initialData.body);
+  }
+  return {
+    ...(initialData || {}),
+    settings: boot,
+  };
+}
+
+/**
+ * Visible page overlay OUTSIDE #root so React.createRoot does not destroy first paint.
+ * Removed after the active route mounts (useClearLcpPageShell).
+ */
+function injectLcpPageShell(html, inner) {
+  const shell = `<!-- LCP_PAGE_SHELL -->
+<div id="lcp-page-shell">
+<style>
+#lcp-page-shell{position:fixed;inset:0;z-index:2147482000;overflow:auto;margin:0;padding:0;background:#0e0d0a;color:#e2e8f0;font-family:Inter,system-ui,sans-serif}
+#lcp-page-shell .lcp-page-bar{min-height:153px;padding:24px 0;border-bottom:1px solid rgba(43,108,176,.25);display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url(/banner5.avif) center/cover no-repeat,#0d0d0d}
+#lcp-page-shell .lcp-page-bar img{height:105px;width:auto;display:block}
+#lcp-page-shell .lcp-page-inner{max-width:960px;margin:0 auto;padding:1.75rem 1rem 3rem;line-height:1.65}
+#lcp-page-shell a{color:#5b9bd5}
+#lcp-page-shell h1{font-size:clamp(1.5rem,3vw,2rem);margin:.75rem 0 1rem;color:#f8fafc}
+#lcp-page-shell h2{font-size:1.2rem;margin:1.25rem 0 .5rem;color:#f1f5f9}
+#lcp-page-shell p{font-size:1rem;line-height:1.65;margin:0 0 1rem;color:#cbd5e1}
+#lcp-page-shell pre.policy-pre{white-space:pre-wrap;font:inherit;line-height:1.65;margin:0 0 1rem;color:#e2e8f0}
+#lcp-page-shell img{max-width:100%;height:auto}
+#lcp-page-shell .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:1rem 0 0}
+#lcp-page-shell .product-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+@media (max-width:390px){#lcp-page-shell .lcp-page-bar{min-height:92px;padding:14px 0}#lcp-page-shell .lcp-page-bar img{height:64px;max-width:min(220px,62vw)}}
+</style>
+<div class="lcp-page-bar"><img src="/IBelieveThis.png" width="640" height="143" alt="IBelieveThis" decoding="async" /></div>
+<div class="lcp-page-inner seo-ssg">
+${inner}
+</div>
+</div>
+<!-- /LCP_PAGE_SHELL -->`;
+  if (html.includes('<!-- LCP_PAGE_SHELL -->')) {
+    return html.replace('<!-- LCP_PAGE_SHELL -->', shell);
+  }
+  return html.replace('<div id="root">', `${shell}\n    <div id="root">`);
+}
+
+function injectLcpProductShell(html, product) {
+  if (!product?.image) {
+    return html.replace(/\s*<!-- LCP_PRODUCT_SHELL -->\s*/i, '\n    ');
+  }
+  const src = escapeHtml(galleryImage(product.image, PRODUCT_GALLERY_SRC_WIDTH) || product.image);
+  const srcset = gallerySrcSet(product.image);
+  const srcsetAttr = srcset ? ` srcset="${escapeHtml(srcset)}"` : '';
+  const alt = escapeHtml(product.alt || product.name || 'Product');
+  const shell = `<!-- LCP_PRODUCT_SHELL -->
+<div id="lcp-product-shell">
+<style>
+#lcp-product-shell{position:fixed;top:153px;left:0;right:0;z-index:2147483000;display:flex;justify-content:center;pointer-events:none;margin:0;padding:12px 24px 0}
+#lcp-product-shell img{width:min(calc(100vw - 48px),560px);height:auto;max-height:482px;object-fit:contain;display:block;background:#111}
+@media (max-width:390px){#lcp-product-shell{top:92px}}
+</style>
+<img
+  src="${src}"${srcsetAttr}
+  sizes="${escapeHtml(PRODUCT_GALLERY_SIZES)}"
+  width="1000"
+  height="1000"
+  alt="${alt}"
+  fetchpriority="high"
+  loading="eager"
+  decoding="async"
+/>
+</div>
+<!-- /LCP_PRODUCT_SHELL -->`;
+  if (html.includes('<!-- LCP_PRODUCT_SHELL -->')) {
+    return html.replace('<!-- LCP_PRODUCT_SHELL -->', shell);
+  }
+  return html.replace('<div id="root">', `${shell}\n    <div id="root">`);
+}
+
+/** Crawlable body in #root plus a visible overlay that survives the React swap. */
+function withPublicPage(html, inner, { productShell } = {}) {
+  let out = withSeoBody(html, inner);
+  out = injectLcpPageShell(out, inner);
+  if (productShell) out = injectLcpProductShell(out, productShell);
+  return out;
+}
+
 /**
  * LCP hero lives OUTSIDE #root so React.createRoot does not destroy it.
  * Fixed overlay paints immediately; ThemeHome removes #lcp-hero-shell after first slide onLoad.
@@ -387,9 +511,12 @@ async function main() {
     .replace(/<script>document\.addEventListener\('DOMContentLoaded',function\(\)\{var el=document\.getElementById\('seo-prerender'\);[^<]*<\/script>\s*/gi, '')
     .replace(/<div id="seo-prerender"[^>]*>[\s\S]*?<\/div>\s*/gi, '')
     .replace(/<div id="lcp-hero-shell"[\s\S]*?<\/div>\s*/gi, '')
-    .replace(/<link\s+rel="preload"\s+as="image"[^>]*>\s*/gi, '')
+    .replace(/<!-- LCP_PAGE_SHELL -->[\s\S]*?<!-- \/LCP_PAGE_SHELL -->\s*/gi, '<!-- LCP_PAGE_SHELL -->\n    ')
+    .replace(/<!-- LCP_PRODUCT_SHELL -->[\s\S]*?<!-- \/LCP_PRODUCT_SHELL -->\s*/gi, '<!-- LCP_PRODUCT_SHELL -->\n    ')
+    .replace(/<link\s+rel="preload"\s+as="image"(?![^>]*href="\/IBelieveThis\.png")[^>]*>\s*/gi, '')
     .replace(/<script>\s*window\.__HERO_BOOTSTRAP__\s*=[\s\S]*?<\/script>\s*/gi, '')
     .replace(/<script>\s*window\.__INITIAL_DATA__\s*=[\s\S]*?<\/script>\s*/gi, '')
+    .replace(/<div id="lcp-page-shell"[\s\S]*?<\/div>\s*/gi, '')
     .replace(/<div id="lcp-product-shell"[\s\S]*?<\/div>\s*/gi, '')
     .replace(/<script type="application\/ld\+json" id="prerender-jsonld[^"]*"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
   // Ensure a clean empty #root for injection
@@ -473,7 +600,7 @@ async function main() {
 
   writeRoute(
     '/about',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'About',
         description: buildMetaDescription(
@@ -482,6 +609,7 @@ async function main() {
         ),
         path: '/about',
         jsonLd: orgSchema(),
+        initialData: withPublicInitialData({ type: 'page', path: '/about' }, settings),
       }),
       aboutPageHtml(settings, SITE)
     )
@@ -489,7 +617,7 @@ async function main() {
 
   writeRoute(
     '/contact',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Contact',
         description: buildMetaDescription(
@@ -497,6 +625,7 @@ async function main() {
           { settings }
         ),
         path: '/contact',
+        initialData: withPublicInitialData({ type: 'page', path: '/contact' }, settings),
       }),
       contactPageHtml(settings, SITE)
     )
@@ -504,7 +633,7 @@ async function main() {
 
   writeRoute(
     '/return-policy',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Return & Exchange Policy',
         description: buildMetaDescription(
@@ -512,6 +641,7 @@ async function main() {
           { settings }
         ),
         path: '/return-policy',
+        initialData: withPublicInitialData({ type: 'page', path: '/return-policy' }, settings),
       }),
       returnPolicyHtml(settings, SITE)
     )
@@ -519,7 +649,7 @@ async function main() {
 
   writeRoute(
     '/privacy-policy',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Privacy Policy',
         description: buildMetaDescription(
@@ -527,6 +657,11 @@ async function main() {
           { settings }
         ),
         path: '/privacy-policy',
+        initialData: withPublicInitialData({
+          type: 'policy',
+          key: 'policy_privacy',
+          body: String(settings.policy_privacy || '').trim(),
+        }, settings),
       }),
       privacyPolicyHtml(settings, SITE)
     )
@@ -534,13 +669,18 @@ async function main() {
 
   writeRoute(
     '/terms-and-conditions',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Terms and Conditions',
         description: buildMetaDescription('Terms and Conditions for shopping at IBelieveThis.', {
           settings,
         }),
         path: '/terms-and-conditions',
+        initialData: withPublicInitialData({
+          type: 'policy',
+          key: 'policy_terms',
+          body: String(settings.policy_terms || '').trim(),
+        }, settings),
       }),
       termsPolicyHtml(settings, SITE)
     )
@@ -548,7 +688,7 @@ async function main() {
 
   writeRoute(
     '/shipping-policy',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Shipping Policy',
         description: buildMetaDescription(
@@ -556,6 +696,11 @@ async function main() {
           { settings }
         ),
         path: '/shipping-policy',
+        initialData: withPublicInitialData({
+          type: 'policy',
+          key: 'policy_shipping',
+          body: String(settings.policy_shipping || '').trim(),
+        }, settings),
       }),
       shippingPolicyHtml(settings, SITE)
     )
@@ -563,7 +708,7 @@ async function main() {
 
   writeRoute(
     '/faq',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'FAQ',
         description: buildMetaDescription(
@@ -572,6 +717,7 @@ async function main() {
         ),
         path: '/faq',
         jsonLd: [orgSchema(), toFaqPageSchema(siteFaqs)],
+        initialData: withPublicInitialData({ type: 'page', path: '/faq' }, settings),
       }),
       `<h1>Frequently Asked Questions</h1>
 <p>Short answers for US riders shopping guardian bells, boots, jackets, gloves, and more. ${escapeHtml(shippingPolicySummary(settings))}</p>
@@ -582,7 +728,7 @@ ${faqHtml(siteFaqs)}
 
   writeRoute(
     '/size-guide',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Size Guide',
         description: buildMetaDescription(
@@ -590,6 +736,7 @@ ${faqHtml(siteFaqs)}
           { settings }
         ),
         path: '/size-guide',
+        initialData: withPublicInitialData({ type: 'page', path: '/size-guide' }, settings),
       }),
       sizeGuideHtml(SITE)
     )
@@ -618,7 +765,7 @@ ${faqHtml(siteFaqs)}
   };
   writeRoute(
     '/guides',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Motorcycle Gear Guides',
         description: buildMetaDescription(
@@ -627,6 +774,7 @@ ${faqHtml(siteFaqs)}
         ),
         path: '/guides',
         jsonLd: [guidesItemList, guidesCollection],
+        initialData: withPublicInitialData({ type: 'page', path: '/guides' }, settings),
       }),
       `<h1>Motorcycle Gear Guides</h1>
 <p>Practical articles for US riders — guardian bell tradition, hanging tips, and boot fit basics.</p>
@@ -659,7 +807,7 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
       : '';
     writeRoute(
       `/guides/${g.slug}`,
-      withSeoBody(
+      withPublicPage(
         injectHead(template, {
           title: g.title,
           description: buildMetaDescription(g.description, { settings }),
@@ -667,6 +815,7 @@ ${GUIDES.map((g) => `<li><a href="${SITE}/guides/${g.slug}">${escapeHtml(g.title
           image: guideImage,
           type: 'article',
           jsonLd: [articleLd, orgSchema()],
+          initialData: withPublicInitialData({ type: 'page', path: `/guides/${g.slug}` }, settings),
         }),
         `<article>
 <h1>${escapeHtml(g.title)}</h1>
@@ -680,19 +829,24 @@ ${g.sections.map((s) => `<h2>${escapeHtml(s.h2)}</h2><p>${escapeHtml(s.body)}</p
     );
   }
 
-  const allProductsGrid = products
-    .map((p) => {
+  const allProductsOrdered = newestFirst(products);
+  const allProductsGrid = allProductsOrdered
+    .map((p, i) => {
       const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || `${SITE}/og-image.jpg`;
       const price = String(p.discount_price || p.price || '');
       return `<li>
 <a href="${SITE}/product/${productSlug(p)}">
-<img src="${escapeHtml(img)}" alt="${escapeHtml(productImageAlt(p.name, 0))}" width="300" height="300" loading="lazy" />
+${productCardImgHtml(img, productImageAlt(p.name, 0), { lcp: i === 0 })}
 <span>${escapeHtml(p.name)}</span>
 </a>
 ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
 </li>`;
     })
     .join('\n');
+  const firstAllImg = (Array.isArray(allProductsOrdered[0]?.images) && allProductsOrdered[0].images[0])
+    || allProductsOrdered[0]?.image_url
+    || '';
+  const allProductsPage = allProductsOrdered.slice(0, 12).map(publicProductPayload);
   const allProductsItemList = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -709,7 +863,7 @@ ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
   };
   writeRoute(
     '/all-products',
-    withSeoBody(
+    withPublicPage(
       injectHead(template, {
         title: 'Shop All Products',
         description: buildMetaDescription(
@@ -717,6 +871,22 @@ ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
           { settings }
         ),
         path: '/all-products',
+        image: firstAllImg || `${SITE}/og-image.jpg`,
+        imagePreload: firstAllImg ? {
+          href: cardImage(firstAllImg) || firstAllImg,
+          imagesrcset: cardSrcSet(firstAllImg),
+          imagesizes: PRODUCT_CARD_SIZES,
+        } : null,
+        initialData: withPublicInitialData({
+          type: 'all-products',
+          products: allProductsPage,
+          pagination: {
+            page: 1,
+            limit: 12,
+            total: allProductsOrdered.length,
+            pages: Math.max(1, Math.ceil(allProductsOrdered.length / 12)),
+          },
+        }, settings),
         jsonLd: [allProductsItemList],
       }),
       `<h1>Shop All Products</h1>
@@ -730,10 +900,11 @@ ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
     description: 'This page does not exist on IBelieveThis.',
     path: '/404',
     noindex: true,
+    initialData: withPublicInitialData({ type: 'page', path: '/404' }, settings),
   });
-  const notFoundBody = withSeoBody(
+  const notFoundBody = withPublicPage(
     notFound,
-    `<h1>404 — Page not found</h1><p><a href="${SITE}/">Return home</a></p>`
+    `<h1>404 — Page not found</h1><p>This URL does not match a product, category, or page in our store.</p><p><a href="${SITE}/">Return home</a> · <a href="${SITE}/all-products">Shop Products</a></p>`
   );
   writeRoute('/404', notFoundBody);
   fs.writeFileSync(path.join(distDir, '404.html'), notFoundBody, 'utf8');
@@ -866,7 +1037,7 @@ ${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || 
 
     writeRoute(
       pathName,
-      withSeoBody(
+      withPublicPage(
         injectHead(template, {
           title: cat.name,
           description: buildMetaDescription(intro, { settings }),
@@ -877,7 +1048,7 @@ ${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || 
             imagesrcset: cardSrcSet(firstCatImg),
             imagesizes: PRODUCT_CARD_SIZES,
           } : null,
-          initialData: {
+          initialData: withPublicInitialData({
             type: 'category',
             slug,
             category: cat,
@@ -888,7 +1059,7 @@ ${p.discount_price || p.price ? `<span>$${escapeHtml(String(p.discount_price || 
               total: catProducts.length,
               pages: Math.max(1, Math.ceil(catProducts.length / 12)),
             },
-          },
+          }, settings),
           jsonLd: [breadcrumb, itemList, toFaqPageSchema(faqs), orgSchema()],
         }),
         `<h1>${escapeHtml(cat.name)}</h1>
@@ -962,7 +1133,7 @@ ${faqHtml(faqs)}
 
     writeRoute(
       pathName,
-      withSeoBody(
+      withPublicPage(
         injectHead(template, {
           title: p.name,
           description: metaDesc,
@@ -971,11 +1142,11 @@ ${faqHtml(faqs)}
           type: 'product',
           titleMaxLen: 60,
           imagePreload: galleryPreload,
-          initialData: {
+          initialData: withPublicInitialData({
             type: 'product',
             slug,
             product: publicProductPayload(p),
-          },
+          }, settings),
           jsonLd: [productLd, breadcrumb, orgSchema()],
         }),
         `<article>
@@ -993,7 +1164,12 @@ ${faqHtml(faqs)}
 ${sizesHtml}
 <figure>${imgHtml}</figure>
 <p><a href="${SITE}/shipping-policy">Shipping &amp; Returns info</a> · <a href="${SITE}/contact">Contact</a> · <a href="${SITE}/faq">FAQ</a></p>
-</article>`
+</article>`,
+        {
+          productShell: uniqueImgs[0]
+            ? { image: uniqueImgs[0], name: p.name, alt: productImageAlt(p.name, 0) }
+            : null,
+        }
       )
     );
   }

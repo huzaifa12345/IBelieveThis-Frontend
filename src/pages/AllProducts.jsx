@@ -4,7 +4,10 @@ import { motion } from 'framer-motion';
 import { ShoppingCart, ArrowRight, Loader2, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
+import { cardImage, cardSrcSet, PRODUCT_CARD_SIZES } from '../utils/cloudinary';
+import { readInitialAllProducts } from '../utils/initialData';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
 import FilterBar from '../components/FilterBar';
@@ -18,18 +21,20 @@ import '../assets/css/AllProducts.css';
 const FILTER_PARAM_KEYS = ['search', 'sort', 'sortBy', 'minPrice', 'maxPrice', 'priceMin', 'priceMax', 'page', 'category'];
 
 const AllProducts = () => {
+  useClearLcpPageShell();
   const navigate = useNavigate();
   const { handleAddToCart } = useCardAddToCart();
   const [searchParams, setSearchParams] = useSearchParams();
   const { settings } = useStoreSettings();
+  const bootCatalog = readInitialAllProducts();
 
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState(bootCatalog?.products || []);
+  const [loading, setLoading] = useState(!(bootCatalog?.products?.length));
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pagination, setPagination] = useState({});
+  const [pagination, setPagination] = useState(bootCatalog?.pagination || {});
   const [viewMode, setViewMode] = useState('grid');
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
@@ -92,7 +97,14 @@ const AllProducts = () => {
     let cancelled = false;
     const fetchProducts = async () => {
       try {
-        setLoading(true);
+        const seeded = readInitialAllProducts();
+        const unfiltered =
+          currentPage === 1 &&
+          !searchQuery &&
+          sortBy === 'created_at' &&
+          priceMin === '' &&
+          priceMax === '';
+        if (!(unfiltered && seeded?.products?.length)) setLoading(true);
         const params = {
           page: currentPage,
           limit: 12,
@@ -137,8 +149,15 @@ const AllProducts = () => {
     >
       <div className="item-thumb" onClick={() => navigate(productPath(product))}>
         <img
-          src={product.images?.[0] || product.image_url || '/placeholder.png'}
+          src={cardImage(product.images?.[0] || product.image_url) || product.images?.[0] || product.image_url || '/placeholder.png'}
+          srcSet={cardSrcSet(product.images?.[0] || product.image_url)}
+          sizes={PRODUCT_CARD_SIZES}
+          width={300}
+          height={300}
           alt={product.name}
+          loading={product.__lcp ? 'eager' : 'lazy'}
+          fetchPriority={product.__lcp ? 'high' : undefined}
+          decoding="async"
         />
         {productHasSale(product) && (
           <div className="discount-badge-image">
@@ -223,7 +242,7 @@ const AllProducts = () => {
         setSearchQuery={setSearchQuery}
         handleSearch={handleSearch}
       />
-      <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+      <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
 
       <FilterBar
         searchQuery={searchQuery}
@@ -238,7 +257,7 @@ const AllProducts = () => {
         onApplyFilters={() => setCurrentPage(1)}
       />
 
-      <div className="container py-5">
+      <div className="container py-5 ap-catalog">
         {loading ? (
           <div className="text-center py-5">
             <Loader2 className="animate-spin text-navy mx-auto" size={40} />
@@ -252,8 +271,8 @@ const AllProducts = () => {
         ) : (
           <>
             <div className={`product-grid-modern ${viewMode === 'list' ? 'list-view' : ''}`}>
-              {products.map((product) => (
-                <ProductCard product={product} viewMode={viewMode} key={product.id} />
+              {products.map((product, index) => (
+                <ProductCard product={{ ...product, __lcp: index === 0 }} viewMode={viewMode} key={product.id} />
               ))}
             </div>
 

@@ -159,6 +159,8 @@ const TopBar = ({ onMenuToggle, categories: parentCategories }) => {
                 src={websiteLogo || '/IBelieveThis.png'}
                 alt="IBelieveThis"
                 className="ts-logo"
+                width={640}
+                height={143}
               />
             </Link>
           </div>

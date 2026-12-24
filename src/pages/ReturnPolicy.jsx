@@ -1,15 +1,16 @@
-import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
-import SideDrawer from '../components/SideDrawer';
+import LazySideDrawer from '../components/LazySideDrawer';
 import { useStoreSettings } from '../hooks/useStoreSettings';
+import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { SITE_NAME, setPageSeo } from '../utils/seo';
 import { getReturnConfig } from '../utils/storePolicy';
 import '../assets/css/InfoPages.css';
 
 const ReturnPolicy = () => {
+  useClearLcpPageShell();
   const [sideDrawerOpen, setSideDrawerOpen] = useState(false);
   const { get, settings } = useStoreSettings();
   const returnConfig = getReturnConfig(settings);
@@ -31,15 +32,11 @@ const ReturnPolicy = () => {
     <div className="info-page-wrapper">
       <header className="modern-header">
         <TopBar onMenuToggle={() => setSideDrawerOpen(true)} />
-        <SideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
+        <LazySideDrawer isOpen={sideDrawerOpen} onClose={() => setSideDrawerOpen(false)} />
       </header>
 
       <section className="container py-5">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-        >
+        <div>
           <p className="info-eyebrow">Customer Care</p>
           <h1 className="info-title">
             Return <span>&amp; Exchange Policy</span>
@@ -164,7 +161,7 @@ const ReturnPolicy = () => {
             </Link>{' '}
             page — we are happy to help with a smooth return or exchange.
           </p>
-        </motion.div>
+        </div>
       </section>
 
       <ThemeFooter />
