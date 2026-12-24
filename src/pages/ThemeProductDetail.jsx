@@ -348,7 +348,7 @@
 
 
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { readInitialProduct } from '../utils/initialData';
 import { motion } from 'framer-motion';
@@ -399,6 +399,29 @@ import { gaViewItem } from '../utils/ga4';
 import '../assets/css/ThemeProductDetail.css';
 import '../assets/css/ThemeHome.css';
 
+const FRESH_PRICE_WAIT_MS = 3000;
+const PRICE_CONFIRM_ERROR = "We couldn't confirm the current price. Please try again.";
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+function productSaleOrListPrice(product) {
+  return product?.discount_price || product?.price;
+}
+
 const ThemeProductDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -419,6 +442,11 @@ const ThemeProductDetail = () => {
   const [formRating, setFormRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [relatedProducts, setRelatedProducts] = useState([]);
+  const [priceConfirmError, setPriceConfirmError] = useState('');
+  const [addingToCart, setAddingToCart] = useState(false);
+  const freshProductRef = useRef(null);
+  const refreshPromiseRef = useRef(null);
+  const refreshStatusRef = useRef('idle');
   const { settings } = useStoreSettings();
   const returnDays = getReturnConfig(settings).days;
   const shippingCfg = getShippingConfig(settings);
@@ -437,6 +465,10 @@ const ThemeProductDetail = () => {
 
   useEffect(() => {
     const seeded = readInitialProduct(slug);
+    freshProductRef.current = null;
+    refreshPromiseRef.current = null;
+    refreshStatusRef.current = 'idle';
+    setPriceConfirmError('');
     if (seeded) {
       setProduct(seeded);
       setLoading(false);
@@ -445,7 +477,7 @@ const ThemeProductDetail = () => {
       setProduct(null);
       setLoading(true);
     }
-    fetchProduct({ background: Boolean(seeded) });
+    fetchProduct({ background: Boolean(seeded) }).catch(() => {});
     fetchSizes();
     // slug change must re-seed or refetch; fetchProduct closes over the latest slug
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -520,29 +552,41 @@ const ThemeProductDetail = () => {
     };
   }, [product?.id]);
 
-  const fetchProduct = async ({ background = false } = {}) => {
-    try {
-      if (!background) setLoading(true);
-      const productData = await themeApi.getProductById(slug);
-      if (!productData || productData.error) {
-        if (!background) navigate('/404', { replace: true });
-        return;
-      }
-      setProduct(productData);
+  const fetchProduct = ({ background = false } = {}) => {
+    if (!background) setLoading(true);
+    refreshStatusRef.current = 'pending';
+    const request = themeApi
+      .getProductById(slug)
+      .then((productData) => {
+        if (!productData || productData.error) {
+          const err = new Error('Product not found');
+          err.notFound = true;
+          throw err;
+        }
+        freshProductRef.current = productData;
+        refreshStatusRef.current = 'ok';
+        setProduct(productData);
 
-      // Canonicalize barcode/id URLs to the SEO name slug
-      const canonicalSlug = productPathSlug(productData);
-      if (canonicalSlug && slug !== canonicalSlug) {
-        navigate(`${productPath(productData)}${window.location.search || ''}`, { replace: true });
-      }
-    } catch (error) {
-      if (!background) {
-        toast.error('Failed to load product');
-        navigate('/404', { replace: true });
-      }
-    } finally {
-      if (!background) setLoading(false);
-    }
+        // Canonicalize barcode/id URLs to the SEO name slug
+        const canonicalSlug = productPathSlug(productData);
+        if (canonicalSlug && slug !== canonicalSlug) {
+          navigate(`${productPath(productData)}${window.location.search || ''}`, { replace: true });
+        }
+        return productData;
+      })
+      .catch((error) => {
+        refreshStatusRef.current = 'failed';
+        if (!background) {
+          toast.error('Failed to load product');
+          navigate('/404', { replace: true });
+        }
+        throw error;
+      })
+      .finally(() => {
+        if (!background) setLoading(false);
+      });
+    refreshPromiseRef.current = request;
+    return request;
   };
 
   useEffect(() => {
@@ -617,18 +661,73 @@ const ThemeProductDetail = () => {
   const productSizes = Array.isArray(product?.sizes) ? product.sizes : [];
   const requiresSize = productSizes.length > 0;
 
-  const handleAddToCart = () => {
+  const resolveFreshProductForCart = async () => {
+    if (freshProductRef.current && refreshStatusRef.current === 'ok') {
+      return freshProductRef.current;
+    }
+
+    if (refreshPromiseRef.current && refreshStatusRef.current === 'pending') {
+      try {
+        return await withTimeout(refreshPromiseRef.current, FRESH_PRICE_WAIT_MS);
+      } catch {
+        if (freshProductRef.current && refreshStatusRef.current === 'ok') {
+          return freshProductRef.current;
+        }
+        // Still waiting after 3s: do not start another long request.
+        if (refreshStatusRef.current === 'pending') return null;
+      }
+    }
+
+    if (refreshStatusRef.current === 'failed' || !freshProductRef.current) {
+      try {
+        return await withTimeout(fetchProduct({ background: true }), FRESH_PRICE_WAIT_MS);
+      } catch {
+        return null;
+      }
+    }
+
+    return freshProductRef.current;
+  };
+
+  const handleAddToCart = async () => {
     if (requiresSize && !selectedSize) {
       toast.error('Please select a size');
       return;
     }
-    addToCart({ 
-      ...product, 
-      selectedSize,
-      selected_size: selectedSize || null,
-      price: product.discount_price || product.price 
-    }, quantity);
-    toast.success(`${product.name}${selectedSize ? ` (${selectedSize})` : ''} added to cart!`);
+    setPriceConfirmError('');
+    setAddingToCart(true);
+    try {
+      const fresh = await resolveFreshProductForCart();
+      if (!fresh) {
+        setPriceConfirmError(PRICE_CONFIRM_ERROR);
+        return;
+      }
+
+      const freshSizes = Array.isArray(fresh.sizes) ? fresh.sizes : [];
+      if (freshSizes.length > 0 && !selectedSize) {
+        toast.error('Please select a size');
+        return;
+      }
+
+      const displayedPrice = productSaleOrListPrice(product);
+      const freshPrice = productSaleOrListPrice(fresh);
+      if (
+        String(displayedPrice) !== String(freshPrice) ||
+        Number(fresh.stock_quantity) !== Number(product.stock_quantity)
+      ) {
+        setProduct(fresh);
+      }
+
+      addToCart({
+        ...fresh,
+        selectedSize,
+        selected_size: selectedSize || null,
+        price: freshPrice,
+      }, quantity);
+      toast.success(`${fresh.name}${selectedSize ? ` (${selectedSize})` : ''} added to cart!`);
+    } finally {
+      setAddingToCart(false);
+    }
   };
 
   const handleBuyNow = () => {
@@ -910,7 +1009,7 @@ const ThemeProductDetail = () => {
                   <button type="button" onClick={() => setQuantity(q => q+1)}>+</button>
                 </div>
                 <div className="action-buttons">
-                  <button className="btn btn-add-cart" onClick={handleAddToCart}>
+                  <button className="btn btn-add-cart" onClick={handleAddToCart} disabled={addingToCart}>
                     <ShoppingCart className="me-2" size={20} /> ADD TO CART
                   </button>
                   <button className="btn btn-buy-now" onClick={handleBuyNow}>
@@ -918,6 +1017,11 @@ const ThemeProductDetail = () => {
                   </button>
                 </div>
               </div>
+              {priceConfirmError ? (
+                <p className="text-danger fw-semibold mb-3" role="alert">
+                  {priceConfirmError}
+                </p>
+              ) : null}
 
               <p className="pdp-buybox-summary mb-3">
                 {shipSummary} {returnSummary}{' '}
