@@ -348,7 +348,7 @@
 
 
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { readInitialProduct } from '../utils/initialData';
 import { useClearLcpPageShell, useClearLcpProductShell } from '../hooks/useClearLcpPageShell';
@@ -382,14 +382,16 @@ import {
 } from '../utils/storePolicy';
 import { buildMetaDescription, productImageAlt } from '../utils/textSeo';
 import { faqsForCategory } from '../content/faqs';
-import FaqSection from '../components/FaqSection';
+const FaqSection = lazy(() => import('../components/FaqSection'));
 import {
-  galleryImage,
+  galleryHeroSrc,
   gallerySrcSet,
+  isMobileGalleryViewport,
   cardImage,
   cardSrcSet,
   ogShareImage,
   PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_MOBILE_WIDTH,
   PRODUCT_GALLERY_SRC_WIDTH,
 } from '../utils/cloudinary';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
@@ -488,9 +490,12 @@ const ThemeProductDetail = () => {
       setLoading(true);
     }
     fetchProduct({ background: Boolean(seeded) }).catch(() => {});
-    fetchSizes();
+    const sizeTimer = window.setTimeout(() => {
+      fetchSizes();
+    }, 1800);
     // slug change must re-seed or refetch; fetchProduct closes over the latest slug
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.clearTimeout(sizeTimer);
   }, [slug]);
 
   useEffect(() => {
@@ -523,9 +528,20 @@ const ThemeProductDetail = () => {
         if (!cancelled) setRelatedProducts([]);
       }
     };
-    loadRelated();
+    let idleId = 0;
+    let timeoutId = 0;
+    const start = () => {
+      if (!cancelled) loadRelated();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(start, { timeout: 2500 });
+    } else {
+      timeoutId = window.setTimeout(start, 1200);
+    }
     return () => {
       cancelled = true;
+      if (idleId && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      if (timeoutId) window.clearTimeout(timeoutId);
     };
   }, [product?.id, product?.category_id, product?.category]);
 
@@ -556,9 +572,10 @@ const ThemeProductDetail = () => {
         if (!cancelled) setReviewsLoading(false);
       }
     };
-    loadReviews();
+    const reviewTimer = window.setTimeout(loadReviews, 1800);
     return () => {
       cancelled = true;
+      window.clearTimeout(reviewTimer);
     };
   }, [product?.id]);
 
@@ -856,11 +873,11 @@ const ThemeProductDetail = () => {
             <div className="image-main-card">
               <div className="main-view-img">
                 <img
-                  src={galleryImage(product.images?.[selectedImage] || product.image_url, PRODUCT_GALLERY_SRC_WIDTH) || '/placeholder.png'}
-                  srcSet={gallerySrcSet(product.images?.[selectedImage] || product.image_url)}
-                  sizes={PRODUCT_GALLERY_SIZES}
-                  width={1000}
-                  height={1000}
+                  src={galleryHeroSrc(product.images?.[selectedImage] || product.image_url) || '/placeholder.png'}
+                  srcSet={isMobileGalleryViewport() ? undefined : gallerySrcSet(product.images?.[selectedImage] || product.image_url)}
+                  sizes={isMobileGalleryViewport() ? undefined : PRODUCT_GALLERY_SIZES}
+                  width={isMobileGalleryViewport() ? PRODUCT_GALLERY_MOBILE_WIDTH : PRODUCT_GALLERY_SRC_WIDTH}
+                  height={isMobileGalleryViewport() ? PRODUCT_GALLERY_MOBILE_WIDTH : PRODUCT_GALLERY_SRC_WIDTH}
                   alt={productImageAlt(product.name, 0)}
                   className="img-fluid"
                   fetchPriority="high"
@@ -1314,14 +1331,16 @@ const ThemeProductDetail = () => {
         )}
       </div>
       {product && (
-        <FaqSection
-          faqs={faqsForCategory(
-            product.category_relation || { name: product.category || 'Motorcycle Gear' },
-            settings
-          )}
-          title="Product FAQ"
-          withSchema={false}
-        />
+        <Suspense fallback={null}>
+          <FaqSection
+            faqs={faqsForCategory(
+              product.category_relation || { name: product.category || 'Motorcycle Gear' },
+              settings
+            )}
+            title="Product FAQ"
+            withSchema={false}
+          />
+        </Suspense>
       )}
       <ThemeFooter />
     </div>

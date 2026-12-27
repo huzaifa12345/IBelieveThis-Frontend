@@ -244,7 +244,7 @@
   /* Local image path from src/assets/images/ */
   background: 
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.55)),
-    url('../images/banner5.avif');
+    url('/banner5.avif');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

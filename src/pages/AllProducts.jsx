@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ShoppingCart, ArrowRight, Loader2, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { themeApi } from '../services/themeApi';
 import toast from 'react-hot-toast';
@@ -9,7 +8,7 @@ import { useClearLcpPageShell } from '../hooks/useClearLcpPageShell';
 import { cardImage, cardSrcSet, PRODUCT_CARD_SIZES } from '../utils/cloudinary';
 import { readInitialAllProducts } from '../utils/initialData';
 import TopBar from '../components/TopBar';
-import ThemeFooter from '../components/ThemeFooter';
+import DeferredFooter from '../components/DeferredFooter';
 import FilterBar from '../components/FilterBar';
 import { productPath, setPageSeo, injectJsonLd, removeJsonLd, absoluteUrl, buildItemListSchema } from '../utils/seo';
 import { useCardAddToCart } from '../hooks/useCardAddToCart';
@@ -38,6 +37,9 @@ const AllProducts = () => {
   const [viewMode, setViewMode] = useState('grid');
   const [priceMin, setPriceMin] = useState('');
   const [priceMax, setPriceMax] = useState('');
+  const [gridReady, setGridReady] = useState(false);
+  const [imagesReady, setImagesReady] = useState(false);
+  const [cardsReady, setCardsReady] = useState(false);
 
   useEffect(() => {
     const hasFilterParams =
@@ -95,16 +97,23 @@ const AllProducts = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const seeded = readInitialAllProducts();
+    const unfiltered =
+      currentPage === 1 &&
+      !searchQuery &&
+      sortBy === 'created_at' &&
+      priceMin === '' &&
+      priceMax === '';
+    // First catalog paint already has prerendered products; skip the duplicate request.
+    if (unfiltered && seeded?.products?.length) {
+      setProducts(seeded.products);
+      setPagination(seeded.pagination || {});
+      setLoading(false);
+      return undefined;
+    }
     const fetchProducts = async () => {
       try {
-        const seeded = readInitialAllProducts();
-        const unfiltered =
-          currentPage === 1 &&
-          !searchQuery &&
-          sortBy === 'created_at' &&
-          priceMin === '' &&
-          priceMax === '';
-        if (!(unfiltered && seeded?.products?.length)) setLoading(true);
+        setLoading(true);
         const params = {
           page: currentPage,
           limit: 12,
@@ -129,6 +138,30 @@ const AllProducts = () => {
     };
   }, [searchQuery, sortBy, currentPage, priceMin, priceMax]);
 
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setGridReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!gridReady) return undefined;
+    let timeoutId = 0;
+    const reveal = () => setImagesReady(true);
+    timeoutId = window.setTimeout(() => {
+      reveal();
+      setCardsReady(true);
+    }, 1600);
+    return () => {
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, [gridReady]);
+
   const handleSearch = (e) => {
     e.preventDefault();
     setCurrentPage(1);
@@ -143,11 +176,9 @@ const AllProducts = () => {
   };
 
   const ProductCard = ({ product, viewMode }) => (
-    <motion.div
-      whileHover={{ y: viewMode === 'grid' ? -12 : 0 }}
-      className={`item-card ${viewMode === 'list' ? 'list-card' : ''}`}
-    >
+    <div className={`item-card ${viewMode === 'list' ? 'list-card' : ''}`}>
       <div className="item-thumb" onClick={() => navigate(productPath(product))}>
+        {product.__lcp || imagesReady ? (
         <img
           src={cardImage(product.images?.[0] || product.image_url) || product.images?.[0] || product.image_url || '/placeholder.png'}
           srcSet={cardSrcSet(product.images?.[0] || product.image_url)}
@@ -156,9 +187,12 @@ const AllProducts = () => {
           height={300}
           alt={product.name}
           loading={product.__lcp ? 'eager' : 'lazy'}
-          fetchPriority={product.__lcp ? 'high' : undefined}
+          fetchPriority={product.__lcp ? 'high' : 'low'}
           decoding="async"
         />
+        ) : (
+          <div className="item-thumb-ph" aria-hidden="true" style={{ width: '100%', aspectRatio: '1 / 1', background: '#f8fafc' }} />
+        )}
         {productHasSale(product) && (
           <div className="discount-badge-image">
             -{productDiscountPercent(product)}%
@@ -231,7 +265,7 @@ const AllProducts = () => {
           </button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 
   return (
@@ -268,10 +302,15 @@ const AllProducts = () => {
             <h4 className="text-muted">No products found</h4>
             <p>Try adjusting your search or price filters</p>
           </div>
+        ) : !gridReady ? (
+          <div className="ap-catalog-slot" aria-hidden="true" style={{ minHeight: '70vh' }} />
         ) : (
           <>
-            <div className={`product-grid-modern ${viewMode === 'list' ? 'list-view' : ''}`}>
-              {products.map((product, index) => (
+            <div
+              className={`product-grid-modern ${viewMode === 'list' ? 'list-view' : ''}`}
+              style={cardsReady ? undefined : { minHeight: `${Math.ceil(products.length / 2) * 420}px` }}
+            >
+              {(cardsReady ? products : products.slice(0, 2)).map((product, index) => (
                 <ProductCard product={{ ...product, __lcp: index === 0 }} viewMode={viewMode} key={product.id} />
               ))}
             </div>
@@ -309,7 +348,7 @@ const AllProducts = () => {
         )}
       </div>
 
-      <ThemeFooter />
+      {gridReady ? <DeferredFooter /> : <div className="ts-footer-slot" style={{ minHeight: 280 }} aria-hidden="true" />}
     </div>
   );
 };

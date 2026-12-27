@@ -44,7 +44,23 @@ export function useClearLcpPageShell() {
       if (!cancelled) dropShell('lcp-page-shell');
     };
 
-    afterPaintAndCss(drop);
+    const catalogShell = shell.classList.contains('lcp-catalog');
+    const catalogReady = () => {
+      if (!catalogShell) return true;
+      return Boolean(
+        document.querySelector('.fb-filter-bar') &&
+          document.querySelector('.product-grid-modern')
+      );
+    };
+    const dropWhenAligned = () => {
+      if (cancelled) return;
+      if (catalogReady()) {
+        drop();
+        return;
+      }
+      requestAnimationFrame(dropWhenAligned);
+    };
+    afterPaintAndCss(dropWhenAligned);
     const timeoutId = window.setTimeout(() => {
       whenPageStylesReady(2000).then(drop);
     }, 4000);

@@ -51,21 +51,45 @@ export function galleryImage(url, width = 800) {
   return cloudinaryUrl(url, { width, crop: 'limit' });
 }
 
-/** Must match ThemeProductDetail main gallery <img> srcset/sizes exactly. */
+/** Must match ThemeProductDetail main gallery <img> srcset/sizes on desktop. */
 export const PRODUCT_GALLERY_WIDTHS = [600, 1000, 1400];
 export const PRODUCT_GALLERY_SIZES = '(max-width: 992px) 100vw, 50vw';
 export const PRODUCT_GALLERY_SRC_WIDTH = 1000;
+/** Mobile LCP gallery: one URL shared by preload, #lcp-product-shell, and the React hero. */
+export const PRODUCT_GALLERY_MOBILE_WIDTH = 600;
+export const PRODUCT_GALLERY_MOBILE_QUALITY = 'auto:good';
+export const PRODUCT_GALLERY_MOBILE_MQ = '(max-width: 992px)';
 
 export function gallerySrcSet(url) {
   return cloudinarySrcSet(url, PRODUCT_GALLERY_WIDTHS);
 }
 
+/** w_600 / q_auto:good — small enough for mobile LCP, same string everywhere. */
+export function galleryMobileImage(url) {
+  return cloudinaryUrl(url, {
+    width: PRODUCT_GALLERY_MOBILE_WIDTH,
+    crop: 'limit',
+    quality: PRODUCT_GALLERY_MOBILE_QUALITY,
+  });
+}
+
+export function isMobileGalleryViewport() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+  return window.matchMedia(PRODUCT_GALLERY_MOBILE_MQ).matches;
+}
+
+/** Hero src: mobile uses the shared LCP URL; desktop keeps the 1000w gallery src. */
+export function galleryHeroSrc(url) {
+  if (!url) return '';
+  if (isMobileGalleryViewport()) return galleryMobileImage(url) || url;
+  return galleryImage(url, PRODUCT_GALLERY_SRC_WIDTH) || url;
+}
+
 export function galleryPreloadAttrs(url) {
   if (!url) return null;
+  // Single href, no imagesrcset: retina phones otherwise pick 1000w and miss the preload.
   return {
-    href: galleryImage(url, PRODUCT_GALLERY_SRC_WIDTH),
-    imagesrcset: gallerySrcSet(url),
-    imagesizes: PRODUCT_GALLERY_SIZES,
+    href: galleryMobileImage(url) || galleryImage(url, PRODUCT_GALLERY_SRC_WIDTH),
   };
 }
 
