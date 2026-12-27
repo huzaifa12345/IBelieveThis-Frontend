@@ -10,7 +10,7 @@ import './assets/css/bootstrap.min.css';
 import './assets/css/style.css';
 import './assets/css/theme-fixes.css';
 
-import ThemeHome from './pages/ThemeHome';
+const ThemeHome = lazy(() => import('./pages/ThemeHome'));
 import CartRouteRevalidator from './components/CartRouteRevalidator';
 import MetaPixel from './components/MetaPixel';
 import GaAnalytics from './components/GaAnalytics';

@@ -11,6 +11,7 @@ document.getElementById('seo-prerender')?.remove()
 function dropLcpShells() {
   document.getElementById('lcp-page-shell')?.remove()
   document.getElementById('lcp-product-shell')?.remove()
+  document.getElementById('lcp-hero-shell')?.remove()
 }
 window.setTimeout(() => {
   if (isMainCssReady()) dropLcpShells()
@@ -18,8 +19,7 @@ window.setTimeout(() => {
 }, 4000)
 window.setTimeout(dropLcpShells, 8000)
 
+const app = <App />
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  import.meta.env.PROD ? app : <StrictMode>{app}</StrictMode>,
 )

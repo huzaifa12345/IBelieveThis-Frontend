@@ -24,13 +24,13 @@ import {
   cardImage,
   cardSrcSet,
   galleryImage,
+  galleryMobileImage,
   galleryPreloadAttrs,
-  gallerySrcSet,
   heroImage,
   heroPreloadAttrs,
   ogShareImage,
   PRODUCT_CARD_SIZES,
-  PRODUCT_GALLERY_SIZES,
+  PRODUCT_GALLERY_MOBILE_WIDTH,
   PRODUCT_GALLERY_SRC_WIDTH,
 } from '../src/utils/cloudinary.js';
 import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
@@ -178,9 +178,8 @@ function productGalleryImgHtml(src, alt, { lcp = false } = {}) {
   if (!lcp) {
     return `<img src="${escapeHtml(href)}" alt="${escapeHtml(alt)}" width="800" height="800" loading="lazy" decoding="async" />`;
   }
-  const srcset = gallerySrcSet(src);
-  const srcsetAttr = srcset ? ` srcset="${escapeHtml(srcset)}"` : '';
-  return `<img src="${escapeHtml(href)}"${srcsetAttr} sizes="${escapeHtml(PRODUCT_GALLERY_SIZES)}" alt="${escapeHtml(alt)}" width="1000" height="1000" fetchpriority="high" loading="eager" decoding="async" />`;
+  const mobileHref = galleryMobileImage(src) || href;
+  return `<img src="${escapeHtml(mobileHref)}" alt="${escapeHtml(alt)}" width="${PRODUCT_GALLERY_MOBILE_WIDTH}" height="${PRODUCT_GALLERY_MOBILE_WIDTH}" fetchpriority="high" loading="eager" decoding="async" />`;
 }
 
 function productCardImgHtml(src, alt, { lcp = false } = {}) {
@@ -383,14 +382,45 @@ function withPublicInitialData(initialData, settings) {
  * Visible page overlay OUTSIDE #root so React.createRoot does not destroy first paint.
  * Removed after the active route mounts (useClearLcpPageShell).
  */
-function injectLcpPageShell(html, inner) {
+const LCP_CATALOG_SHELL_CSS = `#lcp-page-shell.lcp-catalog .lcp-catalog-filter{height:75px;min-height:75px;border-bottom:1px solid rgba(255,255,255,.08);background:#0e0d0a}
+#lcp-page-shell.lcp-catalog .lcp-catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:15px 10px;margin:0;background:#0e0d0a}
+#lcp-page-shell.lcp-catalog .lcp-catalog-card{background:#fff;border-radius:16px;padding:10px;min-height:400px;box-sizing:border-box}
+#lcp-page-shell.lcp-catalog .lcp-catalog-card img,#lcp-page-shell.lcp-catalog .lcp-catalog-ph{width:100%;height:250px;object-fit:cover;display:block;border-radius:12px;background:#f8fafc}
+#lcp-page-shell.lcp-catalog .lcp-catalog-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;margin:12px 0 4px;min-height:2.4em;font-size:.85rem;line-height:1.3;font-weight:600;color:#1c1c1e;text-align:center}
+#lcp-page-shell.lcp-catalog .lcp-catalog-price{display:block;margin:0;font-size:1rem;font-weight:700;color:#1c1c1e;text-align:center}
+#lcp-page-shell.lcp-catalog .lcp-catalog-buy{display:block;margin-top:6px;height:34px}
+@media (min-width:768px){#lcp-page-shell.lcp-catalog .lcp-catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:25px;padding:48px 24px;max-width:min(1680px,90vw);margin:0 auto}#lcp-page-shell.lcp-catalog .lcp-catalog-card{border-radius:24px;padding:15px;min-height:520px}#lcp-page-shell.lcp-catalog .lcp-catalog-card img,#lcp-page-shell.lcp-catalog .lcp-catalog-ph{height:350px;border-radius:20px}#lcp-page-shell.lcp-catalog .lcp-catalog-name{font-size:1rem;margin:20px 0 10px}}
+@media (max-width:390px){#lcp-page-shell.lcp-catalog .lcp-catalog-name{font-size:.75rem}}`;
+
+function catalogShellHtml(products) {
+  const cards = (products || [])
+    .slice(0, 12)
+    .map((p, i) => {
+      const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || '';
+      const price = p.discount_price || p.price || '';
+      const media = i === 0
+        ? productCardImgHtml(img, productImageAlt(p.name, 0), { lcp: true })
+        : '<span class="lcp-catalog-ph" aria-hidden="true"></span>';
+      return `<article class="lcp-catalog-card">${media}<span class="lcp-catalog-name">${escapeHtml(p.name || '')}</span>${price ? `<span class="lcp-catalog-price">$${escapeHtml(String(price))}</span>` : ''}<span class="lcp-catalog-buy" aria-hidden="true"></span></article>`;
+    })
+    .join('');
+  return `<div class="lcp-catalog-filter" aria-hidden="true"></div><div class="lcp-catalog-grid">${cards}</div>`;
+}
+
+function injectLcpPageShell(html, inner, { catalog = false, bannerPriority = 'high' } = {}) {
+  const body = catalog
+    ? inner
+    : `<div class="lcp-page-inner seo-ssg">
+${inner}
+</div>`;
   const shell = `<!-- LCP_PAGE_SHELL -->
-<div id="lcp-page-shell">
+<div id="lcp-page-shell"${catalog ? ' class="lcp-catalog"' : ''}>
 <style>
 #lcp-page-shell,#lcp-page-shell *{box-sizing:border-box}
 #lcp-page-shell{position:fixed;inset:0;width:100%;max-width:100vw;z-index:2147482000;overflow:auto;margin:0;padding:0;background:#0e0d0a;color:#e2e8f0;font-family:Inter,system-ui,sans-serif}
-#lcp-page-shell .lcp-page-bar{min-height:153px;padding:24px 0;border-bottom:1px solid rgba(43,108,176,.25);display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url(/banner5.avif) center/cover no-repeat,#0d0d0d}
-#lcp-page-shell .lcp-page-bar img{height:auto;width:auto;max-height:105px;max-width:min(470px,calc(100vw - 24px));object-fit:contain;display:block}
+#lcp-page-shell .lcp-page-bar{position:relative;min-height:154px;padding:24px 0;border-bottom:1px solid rgba(43,108,176,.25);display:flex;align-items:center;justify-content:center;background:#0d0d0d;overflow:hidden}
+#lcp-page-shell .lcp-page-bar .lcp-page-banner{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;display:block;z-index:0}
+#lcp-page-shell .lcp-page-bar img:not(.lcp-page-banner){position:relative;z-index:1;height:auto;width:auto;max-height:105px;max-width:min(470px,calc(100vw - 24px));object-fit:contain;display:block}
 #lcp-page-shell .lcp-page-inner{width:100%;max-width:960px;margin:0 auto;padding:1.75rem 1rem 3rem;line-height:1.65}
 #lcp-page-shell a{color:#5b9bd5;text-decoration:none}
 #lcp-page-shell h1{font-size:clamp(1.5rem,3vw,2rem);margin:.75rem 0 1rem;color:#f8fafc;font-weight:700}
@@ -406,12 +436,11 @@ function injectLcpPageShell(html, inner) {
 #lcp-page-shell img{max-width:100%;height:auto}
 #lcp-page-shell .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:1rem 0 0}
 #lcp-page-shell .product-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
-@media (max-width:390px){#lcp-page-shell .lcp-page-bar{min-height:92px;padding:14px 0}#lcp-page-shell .lcp-page-bar img{max-height:64px;max-width:min(220px,62vw)}}
+${catalog ? LCP_CATALOG_SHELL_CSS : ''}
+@media (max-width:390px){#lcp-page-shell .lcp-page-bar{min-height:92px;padding:14px 0}#lcp-page-shell .lcp-page-bar img:not(.lcp-page-banner){max-height:64px;max-width:min(220px,62vw)}}
 </style>
-<div class="lcp-page-bar"><img src="/IBelieveThis.png" width="640" height="143" alt="IBelieveThis" decoding="async" /></div>
-<div class="lcp-page-inner seo-ssg">
-${inner}
-</div>
+<div class="lcp-page-bar"><img class="lcp-page-banner" src="/banner5.avif" width="412" height="153" alt="" fetchpriority="${bannerPriority === 'low' ? 'low' : 'high'}" decoding="async" /><img src="/IBelieveThis.png" width="640" height="143" alt="IBelieveThis" decoding="async"${bannerPriority === 'low' ? ' fetchpriority="low"' : ''} /></div>
+${body}
 </div>
 <!-- /LCP_PAGE_SHELL -->`;
   if (html.includes('<!-- LCP_PAGE_SHELL -->')) {
@@ -424,22 +453,19 @@ function injectLcpProductShell(html, product) {
   if (!product?.image) {
     return html.replace(/\s*<!-- LCP_PRODUCT_SHELL -->\s*/i, '\n    ');
   }
-  const src = escapeHtml(galleryImage(product.image, PRODUCT_GALLERY_SRC_WIDTH) || product.image);
-  const srcset = gallerySrcSet(product.image);
-  const srcsetAttr = srcset ? ` srcset="${escapeHtml(srcset)}"` : '';
+  const src = escapeHtml(galleryMobileImage(product.image) || product.image);
   const alt = escapeHtml(product.alt || product.name || 'Product');
   const shell = `<!-- LCP_PRODUCT_SHELL -->
 <div id="lcp-product-shell">
 <style>
-#lcp-product-shell{position:fixed;top:153px;left:0;right:0;bottom:0;z-index:2147483000;display:flex;justify-content:center;align-items:flex-start;pointer-events:none;margin:0;padding:12px 16px 0;background:#0e0d0a;overflow:hidden}
+#lcp-product-shell{position:fixed;top:154px;left:0;right:0;bottom:0;z-index:2147483000;display:flex;justify-content:center;align-items:flex-start;pointer-events:none;margin:0;padding:12px 16px 0;background:#0e0d0a;overflow:hidden}
 #lcp-product-shell img{width:min(calc(100vw - 32px),560px);height:min(482px,calc(100vh - 180px));max-width:100%;max-height:min(482px,calc(100vh - 180px));object-fit:contain;display:block;background:#111}
 @media (max-width:390px){#lcp-product-shell{top:92px}}
 </style>
 <img
-  src="${src}"${srcsetAttr}
-  sizes="${escapeHtml(PRODUCT_GALLERY_SIZES)}"
-  width="1000"
-  height="1000"
+  src="${src}"
+  width="${PRODUCT_GALLERY_MOBILE_WIDTH}"
+  height="${PRODUCT_GALLERY_MOBILE_WIDTH}"
   alt="${alt}"
   fetchpriority="high"
   loading="eager"
@@ -454,10 +480,23 @@ function injectLcpProductShell(html, product) {
 }
 
 /** Crawlable body in #root plus a visible overlay that survives the React swap. */
-function withPublicPage(html, inner, { productShell } = {}) {
+function withPublicPage(html, inner, { productShell, catalogShell } = {}) {
   let out = withSeoBody(html, inner);
-  out = injectLcpPageShell(out, inner);
-  if (productShell) out = injectLcpProductShell(out, productShell);
+  // Product pages paint the gallery in #lcp-product-shell. Leaving the article in the
+  // page shell lets late CSS reflow that text and register a large layout shift.
+  out = injectLcpPageShell(out, productShell ? '' : catalogShell || inner, {
+    catalog: Boolean(catalogShell),
+    bannerPriority: productShell ? 'low' : 'high',
+  });
+  if (productShell) {
+    out = injectLcpProductShell(out, productShell);
+    // Gallery image is the product LCP. Keep the header banner and logo from competing with it.
+    out = out.replace(/\s*<link rel="preload" as="image" href="\/banner5\.avif" fetchpriority="high"\s*\/>/i, '');
+    out = out.replace(
+      '<link rel="preload" as="image" href="/IBelieveThis.png" />',
+      '<link rel="preload" as="image" href="/IBelieveThis.png" fetchpriority="low" />'
+    );
+  }
   return out;
 }
 
@@ -471,10 +510,10 @@ function injectLcpHeroShell(html, hero) {
   }
   const src = escapeHtml(heroImage(hero.image, 640));
   const alt = escapeHtml(hero.title || 'IBelieveThis');
-  const shell = `<div id="lcp-hero-shell" aria-hidden="true">
+  const shell = `<div id="lcp-hero-shell">
 <style>
 #lcp-hero-shell{position:fixed;inset:0;width:100%;max-width:100vw;z-index:2147483000;margin:0;padding:0;background:#0b0b0b;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
-#lcp-hero-shell img{width:100%;height:100%;max-width:none;object-fit:cover;display:block;border:0}
+#lcp-hero-shell img{width:100%;height:calc(100% - 1px);max-width:none;object-fit:cover;display:block;border:0}
 </style>
 <img
   src="${src}"
@@ -899,7 +938,8 @@ ${price ? `<span>$${escapeHtml(price)} USD</span>` : ''}
       }),
       `<h1>Shop All Products</h1>
 <p>Full IBelieveThis catalog — motorcycle guardian bells, biker boots, jackets, gloves, hats and patches. ${escapeHtml(shippingPolicySummary(settings))}</p>
-<ul class="product-grid">${allProductsGrid || '<li>No products listed yet.</li>'}</ul>`
+<ul class="product-grid">${allProductsGrid || '<li>No products listed yet.</li>'}</ul>`,
+      { catalogShell: catalogShellHtml(allProductsOrdered) }
     )
   );
 
