@@ -296,6 +296,23 @@
   font-weight: 800;
 }
 
+.ch-cost-line.is-pending {
+  min-height: 1.35em;
+}
+
+.ch-cost-skel {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.9em;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ch-cost-skel-total {
+  width: 6rem;
+  height: 1.05em;
+}
+
 .ch-text-gold { color: var(--ch-primary); }
 
 .ch-payment-details-box {

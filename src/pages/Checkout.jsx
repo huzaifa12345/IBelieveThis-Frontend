@@ -56,6 +56,8 @@ const Checkout = () => {
     clearCart,
     taxRate,
     taxRatePercent,
+    shippingSettingsReady,
+    shippingSettingsFailed,
     refreshShippingSettings,
     pricesConfirmed,
     revalidating,
@@ -113,11 +115,15 @@ const Checkout = () => {
   
   const subtotal = getCartTotal();
   const shipping = getShippingCost(subtotal, shippingMethod);
+  const totalsReady = shippingSettingsReady && !shippingSettingsFailed;
   const tax = subtotal * (taxRate || 0);
   const total = subtotal + tax + shipping;
   const displayedTotal = serverAmount != null && moneyCents(serverAmount) !== moneyCents(total)
     ? Number(serverAmount)
     : total;
+  const payLabelTotal = totalsReady
+    ? displayedTotal
+    : (serverAmount != null ? Number(serverAmount) : null);
   const paymentBlocked = !pricesConfirmed || revalidating;
   const cartFingerprint = useMemo(
     () => items.map((item) => `${item.id}:${item.quantity}`).join('|'),
@@ -128,6 +134,7 @@ const Checkout = () => {
   const initiatedCheckoutRef = useRef(false);
   useEffect(() => {
     if (orderPlaced || items.length === 0 || initiatedCheckoutRef.current) return;
+    if (!totalsReady) return;
     initiatedCheckoutRef.current = true;
     try {
       trackInitiateCheckout(items, total);
@@ -136,7 +143,7 @@ const Checkout = () => {
     } catch {
       /* analytics optional */
     }
-  }, [items, total, orderPlaced]);
+  }, [items, total, orderPlaced, totalsReady]);
 
   const handleStripeReady = useCallback((ctx) => {
     stripeRef.current = ctx;
@@ -252,7 +259,7 @@ const Checkout = () => {
   }, [cartFingerprint, items, intentNonce, pricesConfirmed]);
 
   useEffect(() => {
-    if (serverAmount == null || !pricesConfirmed) {
+    if (serverAmount == null || !pricesConfirmed || !totalsReady) {
       setTotalUpdateMessage('');
       setPayArmed(true);
       return;
@@ -264,7 +271,7 @@ const Checkout = () => {
     }
     setTotalUpdateMessage('');
     setPayArmed(true);
-  }, [serverAmount, total, pricesConfirmed]);
+  }, [serverAmount, total, pricesConfirmed, totalsReady]);
 
   const refreshPaymentIntent = useCallback(() => {
     setClientSecret('');
@@ -759,8 +766,8 @@ const Checkout = () => {
                       {isSubmitting
                         ? 'Processing...'
                         : paymentError
-                          ? `Try Again - $${displayedTotal.toFixed(2)}`
-                          : `Pay $${displayedTotal.toFixed(2)}`}
+                          ? (payLabelTotal != null ? `Try Again - $${payLabelTotal.toFixed(2)}` : 'Try Again')
+                          : (payLabelTotal != null ? `Pay $${payLabelTotal.toFixed(2)}` : 'Pay')}
                     </button>
                   </div>
                 </motion.div>
@@ -784,9 +791,28 @@ const Checkout = () => {
               </div>
               <div className="ch-cost-breakdown">
                 <div className="ch-cost-line"><span>Subtotal</span><span>${subtotal.toFixed(2)}</span></div>
-                <div className="ch-cost-line"><span>Tax ({Number(taxRatePercent || 0)}%)</span><span>${tax.toFixed(2)}</span></div>
+                <div className={`ch-cost-line${totalsReady ? '' : ' is-pending'}`} data-checkout-tax="true">
+                  {totalsReady ? (
+                    <>
+                      <span>Tax ({Number(taxRatePercent || 0)}%)</span>
+                      <span>${tax.toFixed(2)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="ch-cost-skel" aria-hidden="true" />
+                      <span className="ch-cost-skel" aria-hidden="true" />
+                    </>
+                  )}
+                </div>
                 <div className="ch-cost-line"><span>Shipping</span><span>{shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`}</span></div>
-                <div className="ch-cost-line total"><span>Total Amount</span><span>${displayedTotal.toFixed(2)}</span></div>
+                <div className={`ch-cost-line total${totalsReady ? '' : ' is-pending'}`} data-checkout-total="true">
+                  <span>Total Amount</span>
+                  {totalsReady ? (
+                    <span>${displayedTotal.toFixed(2)}</span>
+                  ) : (
+                    <span className="ch-cost-skel ch-cost-skel-total" aria-hidden="true" />
+                  )}
+                </div>
               </div>
               <div className="mt-4 border-top pt-3 opacity-75">
                 <div className="d-flex align-items-center gap-2 mb-2"><Zap size={14} className="ch-text-gold" /> <small>Secure Stripe Encryption</small></div>

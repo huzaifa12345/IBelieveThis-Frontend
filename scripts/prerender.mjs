@@ -637,9 +637,18 @@ async function main() {
     { path: '/change-password', title: `Change Password | IBelieveThis`, desc: 'Update your password.' },
   ];
   for (const s of shells) {
+    const bootTotals = s.path === '/cart' || s.path === '/checkout';
     writeRoute(
       s.path,
-      injectHead(template, { title: s.title, description: s.desc, path: s.path, noindex: true })
+      injectHead(template, {
+        title: s.title,
+        description: s.desc,
+        path: s.path,
+        noindex: true,
+        initialData: bootTotals
+          ? withPublicInitialData({ type: 'page', path: s.path }, settings)
+          : undefined,
+      })
     );
   }
 

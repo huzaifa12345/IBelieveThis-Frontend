@@ -19,6 +19,8 @@ const Cart = () => {
     freeShippingThreshold,
     taxRate,
     taxRatePercent,
+    shippingSettingsReady,
+    shippingSettingsFailed,
     removeFromCart, 
     updateQuantity, 
     getCartTotal, 
@@ -43,6 +45,7 @@ const Cart = () => {
   const subtotal = getCartTotal();
   const itemsCount = getCartItemsCount();
   const shippingCost = getShippingCost(subtotal, shippingMethod);
+  const totalsReady = shippingSettingsReady && !shippingSettingsFailed;
   const tax = subtotal * (taxRate || 0);
   const total = Math.max(0, subtotal + tax + shippingCost);
 
@@ -159,16 +162,29 @@ const Cart = () => {
                 )}
               </div>
 
-              <div className="summary-line">
-                <span>Tax ({Number(taxRatePercent || 0)}%)</span>
-                <span>${tax.toFixed(2)}</span>
+              <div className={`summary-line${totalsReady ? '' : ' is-pending'}`} data-cart-tax="true">
+                {totalsReady ? (
+                  <>
+                    <span>Tax ({Number(taxRatePercent || 0)}%)</span>
+                    <span>${tax.toFixed(2)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="summary-skel" aria-hidden="true" />
+                    <span className="summary-skel" aria-hidden="true" />
+                  </>
+                )}
               </div>
 
               <div className="divider-dashed"></div>
 
-              <div className="summary-line total">
+              <div className={`summary-line total${totalsReady ? '' : ' is-pending'}`} data-cart-total="true">
                 <span>Total Amount</span>
-                <span className="total-val">${total.toFixed(2)}</span>
+                {totalsReady ? (
+                  <span className="total-val">${total.toFixed(2)}</span>
+                ) : (
+                  <span className="summary-skel summary-skel-total" aria-hidden="true" />
+                )}
               </div>
 
               {pricesConfirmed && !revalidating ? (
