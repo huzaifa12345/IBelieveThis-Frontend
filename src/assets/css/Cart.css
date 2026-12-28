@@ -249,6 +249,23 @@
   white-space: nowrap;
 }
 
+.summary-line.is-pending {
+  min-height: 1.45em;
+}
+
+.summary-skel {
+  display: inline-block;
+  width: 4.75rem;
+  height: 0.95em;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.summary-skel-total {
+  width: 6.5rem;
+  height: 1.15em;
+}
+
 .summary-line.vertical {
   flex-direction: column;
   gap: 8px;
@@ -277,6 +294,14 @@
   font-weight: 800;
   color: #f5a66b;
   margin: 20px 0;
+}
+
+.summary-line.total > span:first-child {
+  white-space: nowrap;
+}
+
+.summary-line.total.is-pending {
+  min-height: 1.5em;
 }
 
 .checkout-btn-full {

@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useEffect, useState, useCallback, useRef } from 'react';
 import { themeApi } from '../services/themeApi';
 import { getShippingConfig, shippingCostForSubtotal } from '../utils/storePolicy';
+import { readInitialSettings } from '../utils/initialData';
 import { trackAddToCart } from '../utils/metaPixel';
 import { gaAddToCart } from '../utils/ga4';
 import { trackSiteAddToCart } from '../utils/siteAnalytics';
@@ -18,10 +19,27 @@ const DEFAULT_SHIPPING = {
   standard_cost: POLICY_SHIPPING.standard_cost,
   free_threshold: POLICY_SHIPPING.free_threshold,
   label: POLICY_SHIPPING.label,
-  // Tax fallback stays at the previous checkout default when the shipping API fails.
-  tax_rate_percent: 8.3,
-  tax_rate: 0.083,
+  // Missing settings must not invent a tax rate.
+  tax_rate_percent: 0,
+  tax_rate: 0,
 };
+
+function shippingFromEmbeddedSettings() {
+  const settings = readInitialSettings();
+  if (!settings || settings.tax_rate_percent == null || settings.tax_rate_percent === '') return null;
+  const taxPercent = Number(settings.tax_rate_percent);
+  if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) return null;
+  const policy = getShippingConfig(settings);
+  return {
+    standard_cost: policy.standard_cost,
+    free_threshold: policy.free_threshold,
+    label: policy.label,
+    tax_rate_percent: taxPercent,
+    tax_rate: Number.isFinite(policy.tax_rate) && policy.tax_rate >= 0 ? policy.tax_rate : taxPercent / 100,
+  };
+}
+
+const BOOT_SHIPPING = shippingFromEmbeddedSettings();
 
 const cartLineKey = (item) => `${item.id}::${item.selected_size || item.selectedSize || ''}`;
 
@@ -124,7 +142,9 @@ const cartReducer = (state, action) => {
 
 export const CartProvider = ({ children }) => {
   const [state, dispatch] = useReducer(cartReducer, EMPTY_CART_STATE, readStoredCartState);
-  const [shippingConfig, setShippingConfig] = useState(DEFAULT_SHIPPING);
+  const [shippingConfig, setShippingConfig] = useState(BOOT_SHIPPING || DEFAULT_SHIPPING);
+  const [shippingSettingsReady, setShippingSettingsReady] = useState(Boolean(BOOT_SHIPPING));
+  const [shippingSettingsFailed, setShippingSettingsFailed] = useState(false);
   const [pricesConfirmed, setPricesConfirmed] = useState(() => readStoredCartState().items.length === 0);
   const [revalidating, setRevalidating] = useState(false);
   const [cartNotice, setCartNotice] = useState(null);
@@ -135,25 +155,36 @@ export const CartProvider = ({ children }) => {
   const refreshShippingSettings = useCallback(async () => {
     try {
       const data = await themeApi.getShippingSettings();
-      if (data?.shipping) {
-        const policy = getShippingConfig({ shipping: data.shipping });
-        const taxPercent = Number(data.shipping.tax_rate_percent);
-        const taxRate = Number(data.shipping.tax_rate);
-        const safePercent =
-          Number.isFinite(taxPercent) && taxPercent >= 0 && taxPercent <= 100
-            ? taxPercent
-            : DEFAULT_SHIPPING.tax_rate_percent;
-        setShippingConfig({
-          standard_cost: policy.standard_cost,
-          free_threshold: policy.free_threshold,
-          label: policy.label,
-          tax_rate_percent: safePercent,
-          tax_rate: Number.isFinite(taxRate) && taxRate >= 0 ? taxRate : safePercent / 100,
-        });
+      if (!data?.shipping) {
+        throw new Error('Shipping settings missing');
       }
+      const policy = getShippingConfig({ shipping: data.shipping });
+      const taxPercent = Number(data.shipping.tax_rate_percent);
+      const taxRate = Number(data.shipping.tax_rate);
+      const safePercent =
+        Number.isFinite(taxPercent) && taxPercent >= 0 && taxPercent <= 100
+          ? taxPercent
+          : 0;
+      setShippingConfig({
+        standard_cost: policy.standard_cost,
+        free_threshold: policy.free_threshold,
+        label: policy.label,
+        tax_rate_percent: safePercent,
+        tax_rate: Number.isFinite(taxRate) && taxRate >= 0 ? taxRate : safePercent / 100,
+      });
+      setShippingSettingsReady(true);
+      setShippingSettingsFailed(false);
+      return true;
     } catch (error) {
-      console.warn('Using default shipping rates:', error.message);
-      setShippingConfig(DEFAULT_SHIPPING);
+      console.warn('Shipping settings unavailable:', error.message);
+      setShippingConfig((prev) => ({
+        ...prev,
+        tax_rate_percent: 0,
+        tax_rate: 0,
+      }));
+      setShippingSettingsReady(false);
+      setShippingSettingsFailed(true);
+      return false;
     }
   }, []);
 
@@ -299,6 +330,8 @@ export const CartProvider = ({ children }) => {
     freeShippingThreshold: shippingConfig.free_threshold,
     taxRate: shippingConfig.tax_rate,
     taxRatePercent: shippingConfig.tax_rate_percent,
+    shippingSettingsReady,
+    shippingSettingsFailed,
     shippingConfig,
     refreshShippingSettings,
     addToCart,

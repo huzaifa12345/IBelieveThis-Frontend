@@ -56,9 +56,9 @@ const About = () => {
             <p className="info-body">
               You can also find us on{' '}
               <a href={etsyUrl} target="_blank" rel="noopener noreferrer" className="info-link">
-                Etsy
+                Etsy Shop 
               </a>
-              — same brand, same focus: premium motorcycle apparel and accessories for men and women
+             {''} same brand, same focus: premium motorcycle apparel and accessories for men and women
               who ride with confidence.
               {etsyHistory ? (
                 <>
@@ -100,7 +100,7 @@ const About = () => {
             <div className="info-card">
               <h2 className="info-card-title">What We Sell</h2>
               <ul className="info-list">
-                <li>Leather motorcycle jackets &amp; riding outerwear</li>
+                <li>Leather Products Including Jackets, Boots, Gloves &amp; riding outerwear</li>
                 <li>Riding gloves built for grip, comfort, and style</li>
                 <li>Biker boots &amp; lace-up riding footwear</li>
                 <li>Rider-ready apparel and motorcycle lifestyle essentials</li>
