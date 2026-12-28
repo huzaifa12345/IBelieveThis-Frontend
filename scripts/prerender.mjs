@@ -36,6 +36,7 @@ import {
 import { buildProductJsonLd, cleanPlainText } from '../src/utils/productSchema.js';
 import { buildMetaDescription, formatPageTitle, productImageAlt, truncateAtWordBoundary } from '../src/utils/textSeo.js';
 import { getReturnConfig, returnPolicySummary, shippingPolicySummary } from '../src/utils/storePolicy.js';
+import { etsyShopRatingText, parseEtsyTrust } from '../src/utils/etsyTrust.js';
 import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
 import { buildLlmsFullTxt, buildLlmsTxt } from '../src/content/llms.js';
 import {
@@ -1216,6 +1217,11 @@ ${faqHtml(faqs)}
 <p class="price"><strong>$${escapeHtml(price)} USD</strong> · ${
           inStock ? 'In stock' : 'Out of stock'
         }</p>
+${(() => {
+          const trust = parseEtsyTrust(settings);
+          if (!trust) return '';
+          return `<p class="pdp-etsy-shop-rating"><a href="${escapeHtml(trust.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(etsyShopRatingText(trust))}</a></p>`;
+        })()}
 <p class="buybox-summary">${escapeHtml(shippingPolicySummary(settings))} ${escapeHtml(returnPolicySummary(settings))} <a href="${SITE}/shipping-policy">Shipping Policy</a> · <a href="${SITE}/return-policy">Return &amp; Exchange Policy</a></p>
 <div class="description"><p>${escapeHtml(fullDesc).replace(/\n/g, '</p><p>')}</p></div>
 ${sizesHtml}

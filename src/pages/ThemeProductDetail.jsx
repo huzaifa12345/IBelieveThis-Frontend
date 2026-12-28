@@ -361,6 +361,7 @@ import { useCart } from '../context/CartContext';
 import { useLogo } from '../context/LogoContext';
 import TopBar from '../components/TopBar';
 import ThemeFooter from '../components/ThemeFooter';
+import EtsyShopRatingLine from '../components/EtsyShopRatingLine';
 import ProductDescription from '../components/ProductDescription';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import {
@@ -1055,6 +1056,7 @@ const ThemeProductDetail = () => {
                   </button>
                 </div>
               </div>
+              <EtsyShopRatingLine />
               {priceConfirmError ? (
                 <p className="text-danger fw-semibold mb-3" role="alert">
                   {priceConfirmError}
