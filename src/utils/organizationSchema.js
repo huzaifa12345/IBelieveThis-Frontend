@@ -3,7 +3,7 @@
 export const SITE_URL = 'https://www.ibelievethis.us';
 export const SITE_NAME = 'IBelieveThis';
 export const ORG_DISAMBIGUATION =
-  'IBelieveThis is a US-based online store for motorcycle gear and guardian bells.';
+  'IBelieveThis is a US-based online store for biker boots, riding gloves, leather motorcycle jackets, guardian bells, cowboy hats, and embroidered patches.';
 
 const ETSY_DEFAULT = 'https://www.etsy.com/shop/IBelieveThis';
 
